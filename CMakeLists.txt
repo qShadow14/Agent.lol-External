@@ -43,6 +43,7 @@ set(SOURCES
     src/ui/AuthOverlay.cpp
     src/ui/GlbModel.cpp
     src/ui/PreviewWindow.cpp
+    src/ui/KeybindHud.cpp
     src/ui/Renderer.cpp
     src/ui/Components/Toggle.cpp
     src/ui/Components/Slider.cpp

@@ -49,6 +49,7 @@ void RenderCombatTab(AppConfig& cfg)
     if (UI::BeginSection("Recoil Control", "Compensate weapon kick"))
     {
         UI::Toggle("Enable Recoil Control", &cfg.recoilControl, "Master switch for recoil compensation");
+        UI::Keybind("Recoil Key", &cfg.recoilKey, "Hold to compensate recoil", cfg.recoilControl);
         UI::Slider("Horizontal", &cfg.recoilHorizontal, 0.0f, 10.0f, "%.1f", "Sideways compensation strength", cfg.recoilControl);
         UI::Slider("Vertical", &cfg.recoilVertical, 0.0f, 10.0f, "%.1f", "Vertical compensation strength", cfg.recoilControl);
         UI::Toggle("Humanized Pattern", &cfg.recoilHumanized, "Vary the pattern slightly to look natural", cfg.recoilControl);

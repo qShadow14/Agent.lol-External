@@ -8,6 +8,7 @@ void RenderVisualsTab(AppConfig& cfg)
     if (UI::BeginSection("Player ESP", "On-screen player information"))
     {
         UI::Toggle("Enable Boxes", &cfg.espBoxes, "Master switch for player boxes");
+        UI::Keybind("ESP Key", &cfg.espKey, "Hold to show the ESP overlay", cfg.espBoxes);
         UI::Dropdown("Box Style", &cfg.espBoxStyle, { "2D", "3D", "Corner" }, "How player boxes are drawn", cfg.espBoxes);
         UI::Toggle("Box Outline", &cfg.espBoxOutline, "Draw a dark outline around boxes", cfg.espBoxes);
         UI::ColorPicker("Box Colour", cfg.espBoxColor, "Colour used for player boxes", cfg.espBoxes);

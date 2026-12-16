@@ -15,6 +15,9 @@ namespace UI::Preview
     // mode: 0 = ESP sandbox, 1 = aim target sandbox.
     // Shows/hides the window for this frame, keeps it aligned to the main
     // window and repaints it with the current settings.
+    // Turning the preview on plays an "open" animation (the window grows
+    // from nothing); turning it off plays a "close" animation (it shrinks
+    // back to nothing).
     void Update(AppConfig& cfg, bool visible, int mode);
     void Shutdown();
 }

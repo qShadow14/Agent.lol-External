@@ -40,10 +40,12 @@ namespace
         I("targetPriority", &c.targetPriority);  U("targetFilters", &c.targetFilters);
         B("stickyTarget", &c.stickyTarget);      F("targetMaxDistance", &c.targetMaxDistance);
         B("recoilControl", &c.recoilControl);    F("recoilHorizontal", &c.recoilHorizontal);
+        I("recoilKey", &c.recoilKey);
         F("recoilVertical", &c.recoilVertical);  B("recoilHumanized", &c.recoilHumanized);
         F("recoilRandomize", &c.recoilRandomize);
 
         B("espBoxes", &c.espBoxes);          I("espBoxStyle", &c.espBoxStyle);
+        I("espKey", &c.espKey);
         B("espBoxOutline", &c.espBoxOutline); C("espBoxColor", c.espBoxColor);
         B("espHealthBar", &c.espHealthBar);  C("espHealthColor", c.espHealthColor);
         B("espNames", &c.espNames);          B("espDistance", &c.espDistance);
@@ -66,13 +68,16 @@ namespace
         B("watermark", &c.watermark);        B("fpsCounter", &c.fpsCounter);
 
         B("speedEnabled", &c.speedEnabled);  F("speedMultiplier", &c.speedMultiplier);
+        I("speedKey", &c.speedKey);
         B("flightEnabled", &c.flightEnabled); F("flightSpeed", &c.flightSpeed);
         I("flightKey", &c.flightKey);        B("noClip", &c.noClip);
         I("noClipKey", &c.noClipKey);        B("infiniteJump", &c.infiniteJump);
+        I("jumpKey", &c.jumpKey);
         F("jumpPower", &c.jumpPower);        B("gravityEnabled", &c.gravityEnabled);
         F("gravityScale", &c.gravityScale);  F("airControl", &c.airControl);
         B("slideEnabled", &c.slideEnabled);  F("slidePower", &c.slidePower);
-        B("ladderClimb", &c.ladderClimb);    B("swimSpeedEnabled", &c.swimSpeedEnabled);
+        I("slideKey", &c.slideKey);
+        B("ladderClimb", &c.ladderClimb);    I("ladderKey", &c.ladderKey);    B("swimSpeedEnabled", &c.swimSpeedEnabled);
         F("swimSpeed", &c.swimSpeed);
         B("animationSpeedEnabled", &c.animationSpeedEnabled); F("animationSpeed", &c.animationSpeed);
         B("emoteLoop", &c.emoteLoop);        I("emoteStyle", &c.emoteStyle);
@@ -84,12 +89,14 @@ namespace
         B("autoRespawn", &c.autoRespawn);    B("debugOverlay", &c.debugOverlay);
         B("autoHeal", &c.autoHeal);          F("healThreshold", &c.healThreshold);
         I("healKey", &c.healKey);            B("autoReload", &c.autoReload);
+        I("reloadKey", &c.reloadKey);
         B("autoSprint", &c.autoSprint);      B("developerConsole", &c.developerConsole);
 
         I("currentTab", &c.currentTab);      I("themeVariant", &c.themeVariant);
         B("animationsEnabled", &c.animationsEnabled); F("uiAnimationSpeed", &c.uiAnimationSpeed);
         B("compactMode", &c.compactMode);    B("tooltipsEnabled", &c.tooltipsEnabled);
         B("notificationsEnabled", &c.notificationsEnabled);
+        B("keybindHud", &c.keybindHud);
         B("streamerMode", &c.streamerMode);  B("vsyncEnabled", &c.vsyncEnabled);
         B("previewOpen", &c.previewOpen);
         B("streamProof", &c.streamProof);    B("alwaysOnTop", &c.alwaysOnTop);

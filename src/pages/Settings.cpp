@@ -26,6 +26,7 @@ void RenderSettingsTab(AppConfig& cfg)
     {
         UI::Toggle("Tooltips", &cfg.tooltipsEnabled, "Show help text when hovering a control");
         UI::Toggle("Notifications", &cfg.notificationsEnabled, "Toast messages for actions and events");
+        UI::Toggle("Keybind Overlay", &cfg.keybindHud, "Floating list of your keybinds next to the menu");
         UI::Dropdown("Language", &cfg.language, { "English", "Deutsch", "Français", "Español" },
                      "Interface language (mock)");
     }
@@ -63,6 +64,7 @@ void RenderSettingsTab(AppConfig& cfg)
             cfg.compactMode = false;
             cfg.menuScale = 1.0f;
             cfg.tooltipsEnabled = true;
+            cfg.keybindHud = true;
             cfg.notificationsEnabled = true;
             UI::PushNotification("Preferences reset", "UI preferences restored to defaults.", UI::NotificationType::Success);
         }

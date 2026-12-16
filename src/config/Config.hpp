@@ -37,6 +37,7 @@ struct AppConfig
     bool  stickyTarget     = false;
     float targetMaxDistance = 250.0f;
     bool  recoilControl    = false;
+    int   recoilKey        = 0;
     float recoilHorizontal = 2.0f;
     float recoilVertical   = 3.0f;
     bool  recoilHumanized  = false;
@@ -44,6 +45,7 @@ struct AppConfig
 
     // -- Visuals -------------------------------------------------------------
     bool  espBoxes         = false;
+    int   espKey           = 0;   // hotkey shown in the keybind overlay
     int   espBoxStyle      = 0;   // 2D / 3D / Corner
     bool  espBoxOutline    = false;
     float espBoxColor[4]   = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -83,6 +85,7 @@ struct AppConfig
 
     // -- Movement ------------------------------------------------------------
     bool  speedEnabled     = false;
+    int   speedKey         = 0;
     float speedMultiplier  = 1.2f;
     bool  flightEnabled    = false;
     float flightSpeed      = 25.0f;
@@ -90,13 +93,16 @@ struct AppConfig
     bool  noClip           = false;
     int   noClipKey        = 0;
     bool  infiniteJump     = false;
+    int   jumpKey          = 0;
     float jumpPower        = 1.0f;
     bool  gravityEnabled   = false;
     float gravityScale     = 1.0f;
     float airControl       = 0.5f;
     bool  slideEnabled     = false;
     float slidePower       = 1.0f;
+    int   slideKey         = 0;
     bool  ladderClimb      = false;
+    int   ladderKey        = 0;
     bool  swimSpeedEnabled = false;
     float swimSpeed        = 1.5f;
     bool  animationSpeedEnabled = false;
@@ -118,6 +124,7 @@ struct AppConfig
     float healThreshold    = 40.0f;
     int   healKey          = 0;
     bool  autoReload       = false;
+    int   reloadKey        = 0;
     bool  autoSprint       = false;
     bool  developerConsole = false;
 
@@ -129,6 +136,7 @@ struct AppConfig
     bool  compactMode      = false;
     bool  tooltipsEnabled  = true;
     bool  notificationsEnabled = true;
+    bool  keybindHud       = true;    // floating keybind list window
     bool  streamerMode     = false;   // hides account name / personal info
     bool  previewOpen      = false;   // ESP sandbox companion window
     bool  streamProof      = false;   // hides the window from capture software

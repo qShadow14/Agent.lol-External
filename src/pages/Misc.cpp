@@ -22,6 +22,7 @@ void RenderMiscTab(AppConfig& cfg)
         UI::Slider("Heal Threshold", &cfg.healThreshold, 5.0f, 95.0f, "%.0f%%", "Heal when health drops below this", cfg.autoHeal);
         UI::Keybind("Heal Key", &cfg.healKey, "Key used to trigger healing", cfg.autoHeal);
         UI::Toggle("Auto Reload", &cfg.autoReload, "Reload automatically when empty");
+        UI::Keybind("Reload Key", &cfg.reloadKey, "Hold to reload", cfg.autoReload);
         UI::Toggle("Auto Sprint", &cfg.autoSprint, "Sprint whenever moving forward");
         UI::Toggle("Anti-AFK", &cfg.antiAfk, "Prevent the idle kick");
         UI::Slider("AFK Interval", &cfg.afkInterval, 15.0f, 300.0f, "%.0f s", "How often to nudge activity", cfg.antiAfk);

@@ -5,6 +5,7 @@
 #include "ui/AuthOverlay.hpp"
 #include "ui/Navigation.hpp"
 #include "ui/PreviewWindow.hpp"
+#include "ui/KeybindHud.hpp"
 #include "ui/Theme.hpp"
 
 #include <algorithm>
@@ -56,6 +57,7 @@ bool Application::Initialize()
 
     m_renderer = std::make_unique<Renderer>(m_configs.Working(), m_configs, m_backend, m_window);
     UI::Preview::Initialize(m_window.Hwnd());
+    UI::KeybindHud::Initialize(m_window.Hwnd());
     m_initialized = true;
     return true;
 }
@@ -96,6 +98,10 @@ int Application::Run()
         const bool previewVisible = UI::Auth::IsLoggedIn() && working.previewOpen && onPreviewTab;
         UI::Preview::Update(working, previewVisible, mode);
 
+        // Keybind HUD (Settings > Keybind Overlay): a small companion
+        // window left of the menu, grey when idle, neon white while held.
+        UI::KeybindHud::Update(working, working.keybindHud);
+
         // Frame cap when VSync is off (Settings > Target FPS).
         static auto s_lastFrame = std::chrono::steady_clock::now();
         const AppConfig& cfg = m_configs.Working();
@@ -125,6 +131,7 @@ void Application::Shutdown()
         // Persist current working state under the active config name.
         m_configs.SaveActive();
         UI::Preview::Shutdown();
+        UI::KeybindHud::Shutdown();
         m_window.Destroy(); // backend shutdown requires the live context
         ImGui::DestroyContext();
         m_initialized = false;
