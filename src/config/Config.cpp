@@ -31,7 +31,7 @@ namespace
         auto C = [&](const char* n, float* p)       { f.push_back({ n, FieldType::Color, p }); };
 
         B("aimAssist", &c.aimAssist);        F("aimFov", &c.aimFov);
-        F("aimSmoothness", &c.aimSmoothness); I("aimBone", &c.aimBone);
+        F("aimSmoothness", &c.aimSmoothness); U("aimBone", &c.aimBone);
         I("aimType", &c.aimType);            I("aimKey", &c.aimKey);
         B("aimVisibleCheck", &c.aimVisibleCheck); B("aimTeamCheck", &c.aimTeamCheck);
         B("triggerEnabled", &c.triggerEnabled); F("triggerDelay", &c.triggerDelay);
@@ -48,7 +48,8 @@ namespace
         B("espHealthBar", &c.espHealthBar);  C("espHealthColor", c.espHealthColor);
         B("espNames", &c.espNames);          B("espDistance", &c.espDistance);
         B("espWeapon", &c.espWeapon);        F("espMaxDistance", &c.espMaxDistance);
-        B("espSkeleton", &c.espSkeleton);    B("espTracers", &c.espTracers);
+        B("espSkeleton", &c.espSkeleton);    C("espSkeletonColor", c.espSkeletonColor);
+        B("espTracers", &c.espTracers);      C("espTracerColor", c.espTracerColor);
         I("espTracerOrigin", &c.espTracerOrigin);
         B("chamsEnabled", &c.chamsEnabled);  C("chamsColor", c.chamsColor);
         I("chamsMaterial", &c.chamsMaterial);

@@ -18,19 +18,19 @@
 struct AppConfig
 {
     // -- Combat --------------------------------------------------------------
-    bool  aimAssist        = true;
+    bool  aimAssist        = false;
     float aimFov           = 90.0f;
     float aimSmoothness    = 12.0f;
-    int   aimBone          = 0;   // Head/Neck/Chest/Pelvis
+    uint32_t aimBone       = 0x1; // bitmask of AimPoints (see AimPoints.hpp)
     int   aimType          = 0;   // Linear/Exponential/Smooth
     int   aimKey           = 0;   // 0 = unbound, 1000+mouse, else ImGuiKey
-    bool  aimVisibleCheck  = true;
+    bool  aimVisibleCheck  = false;
     bool  aimTeamCheck     = false;
     bool  triggerEnabled   = false;
     float triggerDelay     = 120.0f;  // ms
     float triggerChance    = 85.0f;   // %
     int   triggerKey       = 0;
-    bool  triggerVisible   = true;
+    bool  triggerVisible   = false;
     int   triggerMode      = 0;       // Hold / Toggle
     int   targetPriority   = 0;       // Crosshair/Distance/Health
     uint32_t targetFilters = 0x3;     // bitmask, see Visuals page options
@@ -39,22 +39,24 @@ struct AppConfig
     bool  recoilControl    = false;
     float recoilHorizontal = 2.0f;
     float recoilVertical   = 3.0f;
-    bool  recoilHumanized  = true;
+    bool  recoilHumanized  = false;
     float recoilRandomize  = 5.0f;
 
     // -- Visuals -------------------------------------------------------------
-    bool  espBoxes         = true;
+    bool  espBoxes         = false;
     int   espBoxStyle      = 0;   // 2D / 3D / Corner
-    bool  espBoxOutline    = true;
+    bool  espBoxOutline    = false;
     float espBoxColor[4]   = { 1.0f, 1.0f, 1.0f, 1.0f };
-    bool  espHealthBar     = true;
+    bool  espHealthBar     = false;
     float espHealthColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-    bool  espNames         = true;
+    bool  espNames         = false;
     bool  espDistance      = false;
     bool  espWeapon        = false;
     float espMaxDistance   = 300.0f;
     bool  espSkeleton      = false;
+    float espSkeletonColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     bool  espTracers       = false;
+    float espTracerColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     int   espTracerOrigin  = 0;   // Bottom / Center / Top
     bool  chamsEnabled     = false;
     float chamsColor[4]    = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -68,7 +70,7 @@ struct AppConfig
     bool  fovCircle        = false;
     float fovCircleRadius  = 90.0f;
     float fovCircleColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-    bool  crosshairEnabled = true;
+    bool  crosshairEnabled = false;
     int   crosshairStyle   = 0;   // Cross / Dot / Circle
     float crosshairColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     bool  hitMarker        = false;
@@ -76,8 +78,8 @@ struct AppConfig
     bool  damageNumbers    = false;
     bool  offscreenArrows  = false;
     float arrowDistance    = 60.0f;
-    bool  watermark        = true;
-    bool  fpsCounter       = true;
+    bool  watermark        = false;
+    bool  fpsCounter       = false;
 
     // -- Movement ------------------------------------------------------------
     bool  speedEnabled     = false;
@@ -116,7 +118,7 @@ struct AppConfig
     float healThreshold    = 40.0f;
     int   healKey          = 0;
     bool  autoReload       = false;
-    bool  autoSprint       = true;
+    bool  autoSprint       = false;
     bool  developerConsole = false;
 
     // -- UI preferences (persisted with the active config) ------------------

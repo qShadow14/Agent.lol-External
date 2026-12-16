@@ -227,7 +227,9 @@ void Renderer::Render()
     if (UI::Theme::FontSmall)
         ImGui::PopFont();
 
-    // Preview button (opens the companion ESP sandbox window).
+    // Preview button (opens the companion sandbox window) - ESP and aim tabs.
+    if (m_cfg.currentTab == UI::Navigation::FindTab("visuals") ||
+        m_cfg.currentTab == UI::Navigation::FindTab("combat"))
     {
         const float bw = 78.0f, bh = 22.0f;
         ImGui::SetCursorPos(ImVec2(winSize.x - 14.0f - bw, headerY + 14.0f));

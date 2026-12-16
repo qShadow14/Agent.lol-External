@@ -1,4 +1,5 @@
 #include "Pages.hpp"
+#include "../config/AimPoints.hpp"
 #include "ui/Components.hpp"
 #include "ui/Animation.hpp"
 
@@ -11,7 +12,11 @@ void RenderCombatTab(AppConfig& cfg)
         UI::Toggle("Enable Aim Assist", &cfg.aimAssist, "Master switch for aim assistance");
         UI::Slider("FOV Radius", &cfg.aimFov, 10.0f, 360.0f, "%.0f px", "On-screen radius considered for targeting", cfg.aimAssist);
         UI::Slider("Smoothness", &cfg.aimSmoothness, 1.0f, 30.0f, "%.1f", "Higher values move the aim more gradually", cfg.aimAssist);
-        UI::Dropdown("Target Bone", &cfg.aimBone, { "Head", "Neck", "Chest", "Pelvis" }, "Body part the aim snaps to", cfg.aimAssist);
+        UI::MultiDropdown("Target Bone", &cfg.aimBone,
+                          { "Head", "Neck", "Chest", "Center", "Pelvis",
+                            "Left Arm", "Right Arm", "Left Hand", "Right Hand",
+                            "Left Leg", "Right Leg", "Left Foot", "Right Foot" },
+                          "Body parts the aim snaps to (also clickable in the Preview)", cfg.aimAssist);
         UI::Dropdown("Aim Curve", &cfg.aimType, { "Linear", "Exponential", "Smooth" }, "Movement curve used while tracking", cfg.aimAssist);
         UI::Keybind("Aim Key", &cfg.aimKey, "Hold to activate aim assist", cfg.aimAssist);
         UI::Toggle("Visible Check", &cfg.aimVisibleCheck, "Only target players you can see", cfg.aimAssist);

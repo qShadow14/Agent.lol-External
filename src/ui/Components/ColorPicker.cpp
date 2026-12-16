@@ -1,5 +1,8 @@
 #include "ComponentsInternal.hpp"
 
+#include <algorithm>
+#include <cstdio>
+
 namespace UI
 {
     bool ColorPicker(const char* label, float color[4], const char* desc, bool enabled)
@@ -31,6 +34,23 @@ namespace UI
 
         ImRect labelRect(rect.Min, ImVec2(swatch.Min.x - 8.0f, rect.Max.y));
         Internal::DrawLabel(label, labelRect, enabled);
+
+        // Exact value readout, right-aligned before the swatch.
+        {
+            auto to255 = [](float v) { return (int)(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
+            char hex[16];
+            if (color[3] < 0.999f)
+                std::snprintf(hex, sizeof(hex), "#%02X%02X%02X%02X",
+                              to255(color[0]), to255(color[1]), to255(color[2]), to255(color[3]));
+            else
+                std::snprintf(hex, sizeof(hex), "#%02X%02X%02X",
+                              to255(color[0]), to255(color[1]), to255(color[2]));
+            ImFont* small = Theme::FontSmall ? Theme::FontSmall : ImGui::GetFont();
+            float tw = small->CalcTextSizeA(small->FontSize, 1000.0f, 0.0f, hex).x;
+            dl->AddText(small, small->FontSize,
+                        ImVec2(swatch.Min.x - 8.0f - tw, rect.Min.y + (height - small->FontSize) * 0.5f),
+                        enabled ? p.textSecondary : p.textDisabled, hex);
+        }
 
         bool changed = false;
         if (enabled && ImGui::IsItemClicked(ImGuiMouseButton_Left))

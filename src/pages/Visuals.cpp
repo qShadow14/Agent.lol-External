@@ -18,7 +18,9 @@ void RenderVisualsTab(AppConfig& cfg)
         UI::Toggle("Show Weapon", &cfg.espWeapon, "Display the held weapon under each box");
         UI::Slider("Max Distance", &cfg.espMaxDistance, 25.0f, 600.0f, "%.0f m", "Players beyond this range are not drawn");
         UI::Toggle("Skeleton", &cfg.espSkeleton, "Draw a stick figure over each player");
+        UI::ColorPicker("Skeleton Colour", cfg.espSkeletonColor, "Colour used for skeleton lines", cfg.espSkeleton);
         UI::Toggle("Tracers", &cfg.espTracers, "Draw lines from the screen edge to players");
+        UI::ColorPicker("Tracer Colour", cfg.espTracerColor, "Colour used for tracer lines", cfg.espTracers);
         UI::Dropdown("Tracer Origin", &cfg.espTracerOrigin, { "Bottom", "Center", "Top" }, "Where tracer lines originate", cfg.espTracers);
     }
     UI::EndSection();

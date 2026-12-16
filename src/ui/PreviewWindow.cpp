@@ -2,6 +2,7 @@
 
 #include "GlbModel.hpp"
 #include "Theme.hpp"
+#include "../config/AimPoints.hpp"
 
 #include <windows.h>
 #include <windowsx.h>
@@ -21,6 +22,8 @@ namespace UI::Preview
 {
     namespace
     {
+        struct V3 { float x, y, z; };
+
         HWND s_hwnd = nullptr;
         HWND s_main = nullptr;
         bool s_visible = false;
@@ -35,11 +38,25 @@ namespace UI::Preview
         HFONT s_fTitle = nullptr;
 
         AppConfig s_cfg; // copy of the working config used for painting
-        Glb::Model s_model; // R6 mesh from assets/Roblox.glb (may be empty)
+        Glb::Model s_espModel; // R6 mesh from assets/Roblox.glb (may be empty)
+        Glb::Model s_aimModel; // pose from assets/Aimbot.glb (may be empty)
+        Glb::Model s_model;    // active copy rendered for the current mode
+        int  s_mode = 0;       // 0 = ESP sandbox, 1 = aim target sandbox
+
         // Indices into s_model.parts for the exact overlays (-1 = absent).
         int s_headPart = -1, s_torsoPart = -1;
         int s_leftArmPart = -1, s_rightArmPart = -1;
         int s_leftLegPart = -1, s_rightLegPart = -1;
+
+        // Aim target points in model space + their last projected positions.
+        V3    s_aimPoints[AimPoints::Count];
+        POINT s_pointPos[AimPoints::Count];
+        int   s_pendingPoint = -1;  // set by a click, applied on the next Update
+
+        // Click vs drag tracking for the aim point selection.
+        POINT s_downPos{ 0, 0 };
+        bool  s_dragMoved = false;
+        int   s_hitCandidate = -1;
 
         // Character orbit (dragged in the preview window).
         float s_yaw = -0.5f;
@@ -163,8 +180,6 @@ namespace UI::Preview
         // ---- Tiny software 3D renderer -----------------------------------
         // The R6 body is six boxes; project them with yaw/pitch, shade each
         // face by its normal and paint back to front (painter's algorithm).
-        struct V3 { float x, y, z; };
-
         V3 Rotate(V3 p, float yaw, float pitch)
         {
             const float c = std::cos(yaw), s = std::sin(yaw);
@@ -333,40 +348,51 @@ namespace UI::Preview
             return slash == std::string::npos ? std::string(".") : path.substr(0, slash);
         }
 
-        // Loads assets/Roblox.glb and normalizes it to the same 5.2-stud space
-        // the box character uses (centred, feet at -2.6).
-        void LoadCharacterModel()
+        void NormalizeModel(Glb::Model& m)
         {
-            if (!Glb::LoadFromFile(ExeDir() + "\\assets\\Roblox.glb", s_model))
-                return; // fall back to the box character
-            if (s_model.indices.size() / 3 > 20000)
-            {
-                s_model.Clear();
-                return;
-            }
             float mn[3] = { 1e30f, 1e30f, 1e30f };
             float mx[3] = { -1e30f, -1e30f, -1e30f };
-            for (size_t i = 0; i + 2 < s_model.positions.size(); i += 3)
+            for (size_t i = 0; i + 2 < m.positions.size(); i += 3)
                 for (int a = 0; a < 3; ++a)
                 {
-                    mn[a] = std::min(mn[a], s_model.positions[i + a]);
-                    mx[a] = std::max(mx[a], s_model.positions[i + a]);
+                    mn[a] = std::min(mn[a], m.positions[i + a]);
+                    mx[a] = std::max(mx[a], m.positions[i + a]);
                 }
             const float height = std::max(mx[1] - mn[1], 1e-3f);
             const float k = 5.2f / height;
             const float centerX = (mn[0] + mx[0]) * 0.5f;
             const float centerZ = (mn[2] + mx[2]) * 0.5f;
-            for (size_t i = 0; i + 2 < s_model.positions.size(); i += 3)
+            for (size_t i = 0; i + 2 < m.positions.size(); i += 3)
             {
-                s_model.positions[i]     = (s_model.positions[i]     - centerX) * k;
-                s_model.positions[i + 1] = (s_model.positions[i + 1] - mn[1]) * k - 2.6f;
-                s_model.positions[i + 2] = (s_model.positions[i + 2] - centerZ) * k;
+                m.positions[i]     = (m.positions[i]     - centerX) * k;
+                m.positions[i + 1] = (m.positions[i + 1] - mn[1]) * k - 2.6f;
+                m.positions[i + 2] = (m.positions[i + 2] - centerZ) * k;
             }
+        }
 
-            // Map body parts by name for the exact overlays.
-            for (int i = 0; i < (int)s_model.parts.size(); ++i)
+        // Loads one character GLB and normalizes it to the shared 5.2-stud space.
+        bool LoadModel(const char* file, Glb::Model& out)
+        {
+            if (!Glb::LoadFromFile(ExeDir() + "\\assets\\" + file, out))
+                return false;
+            if (out.indices.size() / 3 > 20000)
             {
-                std::string n = s_model.parts[i].name;
+                out.Clear();
+                return false;
+            }
+            NormalizeModel(out);
+            return true;
+        }
+
+        // Maps body parts by name for any model (sets the active part indices).
+        void MapParts(const Glb::Model& m)
+        {
+            s_headPart = s_torsoPart = -1;
+            s_leftArmPart = s_rightArmPart = -1;
+            s_leftLegPart = s_rightLegPart = -1;
+            for (int i = 0; i < (int)m.parts.size(); ++i)
+            {
+                std::string n = m.parts[i].name;
                 for (char& ch : n)
                     ch = (char)std::tolower((unsigned char)ch);
                 if (n.find("head") != std::string::npos) s_headPart = i;
@@ -382,6 +408,91 @@ namespace UI::Preview
                     else s_rightLegPart = i;
                 }
             }
+        }
+
+        void UseMode(int mode)
+        {
+            s_mode = mode;
+            s_model = mode == 1 ? s_aimModel : s_espModel;
+            MapParts(s_model);
+        }
+
+        // 3D bounds of one body part.
+        struct PartBox
+        {
+            V3 mn{ 1e30f, 1e30f, 1e30f };
+            V3 mx{ -1e30f, -1e30f, -1e30f };
+            bool valid = false;
+        };
+
+        PartBox PartBoundsOf(const Glb::Model& m, int partIndex)
+        {
+            PartBox pb;
+            if (partIndex < 0 || partIndex >= (int)m.parts.size())
+                return pb;
+            const Glb::Part& part = m.parts[partIndex];
+            for (size_t i = part.firstVertex; i < part.firstVertex + part.vertexCount; ++i)
+            {
+                if (i * 3 + 2 >= m.positions.size())
+                    break;
+                pb.valid = true;
+                pb.mn.x = std::min(pb.mn.x, m.positions[i * 3]);
+                pb.mn.y = std::min(pb.mn.y, m.positions[i * 3 + 1]);
+                pb.mn.z = std::min(pb.mn.z, m.positions[i * 3 + 2]);
+                pb.mx.x = std::max(pb.mx.x, m.positions[i * 3]);
+                pb.mx.y = std::max(pb.mx.y, m.positions[i * 3 + 1]);
+                pb.mx.z = std::max(pb.mx.z, m.positions[i * 3 + 2]);
+            }
+            return pb;
+        }
+
+        // Aim target points (head, neck, chest, center, pelvis, limbs, hands,
+        // feet) derived from the Aimbot rig's body parts.
+        void BuildAimPoints()
+        {
+            MapParts(s_aimModel);
+            const PartBox head = PartBoundsOf(s_aimModel, s_headPart);
+            const PartBox torso = PartBoundsOf(s_aimModel, s_torsoPart);
+            const PartBox lArm = PartBoundsOf(s_aimModel, s_leftArmPart);
+            const PartBox rArm = PartBoundsOf(s_aimModel, s_rightArmPart);
+            const PartBox lLeg = PartBoundsOf(s_aimModel, s_leftLegPart);
+            const PartBox rLeg = PartBoundsOf(s_aimModel, s_rightLegPart);
+            MapParts(s_model); // restore the active mapping
+
+            auto mid = [](const PartBox& b) {
+                return V3{ (b.mn.x + b.mx.x) * 0.5f, (b.mn.y + b.mx.y) * 0.5f, (b.mn.z + b.mx.z) * 0.5f };
+            };
+            if (head.valid)
+                s_aimPoints[AimPoints::Head] = mid(head);
+            if (torso.valid)
+            {
+                const V3 c = mid(torso);
+                s_aimPoints[AimPoints::Neck] = V3{ c.x, torso.mx.y, c.z };
+                s_aimPoints[AimPoints::Chest] = V3{ c.x, torso.mn.y + (torso.mx.y - torso.mn.y) * 0.7f, c.z };
+                s_aimPoints[AimPoints::Center] = c;
+                s_aimPoints[AimPoints::Pelvis] = V3{ c.x, torso.mn.y, c.z };
+            }
+            auto limb = [&](const PartBox& b, int centerIdx, int endIdx) {
+                if (!b.valid)
+                    return;
+                const V3 c = mid(b);
+                s_aimPoints[centerIdx] = c;
+                s_aimPoints[endIdx] = V3{ c.x, b.mn.y, c.z }; // hands/feet at the bottom
+            };
+            limb(lArm, AimPoints::LeftArm, AimPoints::LeftHand);
+            limb(rArm, AimPoints::RightArm, AimPoints::RightHand);
+            limb(lLeg, AimPoints::LeftLeg, AimPoints::LeftFoot);
+            limb(rLeg, AimPoints::RightLeg, AimPoints::RightFoot);
+        }
+
+        void LoadCharacterModels()
+        {
+            if (!LoadModel("Roblox.glb", s_espModel))
+                s_espModel.Clear();
+            if (!LoadModel("Aimbot.glb", s_aimModel))
+                s_aimModel = s_espModel; // fall back to the ESP rig
+            UseMode(0);
+            BuildAimPoints();
         }
 
         void DrawFaces(HDC dc, const std::vector<FaceQuad>& faces)        {
@@ -439,7 +550,7 @@ namespace UI::Preview
             if (!torso)
                 return;
 
-            const COLORREF c = RGB(235, 235, 235);
+            const COLORREF c = Ref(FromF(s_cfg.espSkeletonColor));
             auto midX = [](const Bounds& b) { return (b.x0 + b.x1) / 2; };
             auto midY = [](const Bounds& b) { return (b.y0 + b.y1) / 2; };
             const int tx = midX(*torso);
@@ -484,6 +595,28 @@ namespace UI::Preview
             Line(dc, x1, y1, x1, y1 - ct, c, 2);
         }
 
+        // Aim target markers: one dot per point, the selected one highlighted.
+        void DrawAimPoints(HDC dc, float ox, float oy, float H)
+        {
+            const float scale = H / 5.2f;
+            const COLORREF dim = RGB(140, 140, 140);
+            const COLORREF sel = RGB(255, 255, 255);
+            for (int i = 0; i < AimPoints::Count; ++i)
+            {
+                const POINT pp = Project(Rotate(s_aimPoints[i], s_yaw, s_pitch), ox, oy, scale);
+                s_pointPos[i] = pp;
+                if (s_cfg.aimBone & (1u << i))
+                {
+                    Circle(dc, pp.x, pp.y, 6, sel, 2);
+                    Circle(dc, pp.x, pp.y, 2, sel, 1, true);
+                }
+                else
+                {
+                    Circle(dc, pp.x, pp.y, 3, dim, 1);
+                }
+            }
+        }
+
         void DrawScene(HDC dc, int w, int h)
         {
             const AppConfig& cfg = s_cfg;
@@ -491,7 +624,8 @@ namespace UI::Preview
 
             Fill(dc, 0, 0, w, h, Ref(p.windowBg));
             Text(dc, s_fTitle, 12, 5, Ref(p.text), "Preview");
-            Text(dc, s_fSmall, 12, 26, Ref(p.textSecondary), "ESP sandbox - app only");
+            Text(dc, s_fSmall, 12, 26, Ref(p.textSecondary),
+                 s_mode == 1 ? "Aim sandbox - app only" : "ESP sandbox - app only");
 
             RECT sc{ 10, 44, w - 10, h - 10 };
             {
@@ -539,7 +673,7 @@ namespace UI::Preview
 
             // Tracer (behind everything). Exact: it ends on the head centre
             // when the model parts are known, else at the ground under feet.
-            if (cfg.espTracers && inRange)
+            if (s_mode == 0 && cfg.espTracers && inRange)
             {
                 int fromY = sc.bottom;
                 if (cfg.espTracerOrigin == 1) fromY = (sc.top + sc.bottom) / 2;
@@ -549,11 +683,11 @@ namespace UI::Preview
                     end = ImVec2((partBounds[s_headPart].x0 + partBounds[s_headPart].x1) * 0.5f,
                                  (partBounds[s_headPart].y0 + partBounds[s_headPart].y1) * 0.5f);
                 Line(dc, sc.left + sw / 2, fromY, (int)end.x, (int)end.y,
-                     Mix(Ref(0xFFFFFFFF), Ref(p.panelBg), 0.35f));
+                     Ref(FromF(cfg.espTracerColor)));
             }
 
             // Chams wash behind the character.
-            if (cfg.chamsEnabled && inRange)
+            if (s_mode == 0 && cfg.chamsEnabled && inRange)
             {
                 COLORREF ch = Ref(FromF(cfg.chamsColor));
                 if (cfg.chamsMaterial == 2) // wireframe
@@ -568,7 +702,7 @@ namespace UI::Preview
 
             DrawFaces(dc, bodyFaces);
 
-            if (cfg.espSkeleton && inRange)
+            if (s_mode == 0 && cfg.espSkeleton && inRange)
             {
                 if (!partBounds.empty())
                     DrawSkeletonExact(dc, partBounds);
@@ -576,6 +710,11 @@ namespace UI::Preview
                     DrawSkeleton3D(dc, ox, oy, (float)H, s_yaw, s_pitch, RGB(235, 235, 235));
             }
 
+            if (s_mode == 1)
+                DrawAimPoints(dc, ox, oy, (float)H);
+
+            if (s_mode == 0)
+            {
             // Box styles.
             if (cfg.espBoxes && inRange)
             {
@@ -674,9 +813,29 @@ namespace UI::Preview
 
             if (!inRange)
                 Text(dc, s_fSmall, sc.left + 10, sc.top + 8, Ref(p.textDisabled), "Out of range");
+            }
 
-            // Interaction hint.
-            const char* hint = "Drag to rotate";
+            // Interaction hint / selected aim targets.
+            if (s_mode == 1)
+            {
+                char tbuf[64] = "Targets: None";
+                int selected = 0, first = -1;
+                for (int i = 0; i < AimPoints::Count; ++i)
+                    if (s_cfg.aimBone & (1u << i))
+                    {
+                        if (first < 0)
+                            first = i;
+                        ++selected;
+                    }
+                if (selected == 1)
+                    std::snprintf(tbuf, sizeof(tbuf), "Target: %s", AimPoints::Name(first));
+                else if (selected > 1)
+                    std::snprintf(tbuf, sizeof(tbuf), "Targets: %s +%d", AimPoints::Name(first),
+                                  selected - 1);
+                Text(dc, s_fSmall, sc.left + sw / 2 - TextWidth(dc, s_fSmall, tbuf) / 2,
+                     sc.bottom - 32, Ref(p.text), tbuf);
+            }
+            const char* hint = s_mode == 1 ? "Drag to rotate - click points" : "Drag to rotate";
             Text(dc, s_fSmall, sc.left + sw / 2 - TextWidth(dc, s_fSmall, hint) / 2,
                  sc.bottom - 16, Ref(p.textDisabled), hint);
         }
@@ -707,14 +866,35 @@ namespace UI::Preview
             case WM_LBUTTONDOWN:
                 SetCapture(hwnd);
                 s_dragging = true;
+                s_dragMoved = false;
                 s_lastMouse.x = GET_X_LPARAM(lParam);
                 s_lastMouse.y = GET_Y_LPARAM(lParam);
+                s_downPos = s_lastMouse;
+                s_hitCandidate = -1;
+                if (s_mode == 1)
+                {
+                    // Nearest aim point under the press (a click, not a drag).
+                    int bestD2 = 14 * 14;
+                    for (int i = 0; i < AimPoints::Count; ++i)
+                    {
+                        const int dx = s_pointPos[i].x - s_downPos.x;
+                        const int dy = s_pointPos[i].y - s_downPos.y;
+                        const int d2 = dx * dx + dy * dy;
+                        if (d2 <= bestD2)
+                        {
+                            bestD2 = d2;
+                            s_hitCandidate = i;
+                        }
+                    }
+                }
                 return 0;
             case WM_MOUSEMOVE:
                 if (s_dragging)
                 {
                     const int mx = GET_X_LPARAM(lParam);
                     const int my = GET_Y_LPARAM(lParam);
+                    if (std::abs(mx - s_downPos.x) + std::abs(my - s_downPos.y) > 4)
+                        s_dragMoved = true;
                     s_yaw += (mx - s_lastMouse.x) * 0.012f;
                     s_pitch = std::clamp(s_pitch + (my - s_lastMouse.y) * 0.008f, -0.6f, 0.6f);
                     s_lastMouse.x = mx;
@@ -726,6 +906,9 @@ namespace UI::Preview
                 {
                     ReleaseCapture();
                     s_dragging = false;
+                    if (!s_dragMoved && s_hitCandidate >= 0)
+                        s_pendingPoint = s_hitCandidate;
+                    s_hitCandidate = -1;
                 }
                 return 0;
             case WM_CLOSE:
@@ -784,13 +967,23 @@ namespace UI::Preview
         s_fSemi = makeFont(12, FW_SEMIBOLD);
         s_fTitle = makeFont(15, FW_SEMIBOLD);
 
-        LoadCharacterModel();
+        LoadCharacterModels();
     }
 
-    void Update(const AppConfig& cfg, bool visible)
+    void Update(AppConfig& cfg, bool visible, int mode)
     {
         if (!s_hwnd)
             return;
+
+        if (mode != s_mode)
+            UseMode(mode);
+
+        // A click on an aim point toggles that target.
+        if (s_pendingPoint >= 0)
+        {
+            cfg.aimBone ^= (1u << s_pendingPoint);
+            s_pendingPoint = -1;
+        }
 
         if (visible != s_visible)
         {
