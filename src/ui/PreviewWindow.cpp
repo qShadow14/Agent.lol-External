@@ -1,15 +1,21 @@
 #include "PreviewWindow.hpp"
 
+#include "GlbModel.hpp"
 #include "Theme.hpp"
 
 #include <windows.h>
+#include <windowsx.h>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
+#include <string>
+#include <vector>
 
 // Second top-level window, drawn with plain GDI: no second ImGui context or
 // swapchain needed, and it can never affect the main render loop. It mirrors
-// the ESP settings as a live sandbox scene.
+// the ESP settings as a live sandbox scene with a small software-rendered 3D
+// R6 character you can drag to rotate.
 
 namespace UI::Preview
 {
@@ -29,6 +35,17 @@ namespace UI::Preview
         HFONT s_fTitle = nullptr;
 
         AppConfig s_cfg; // copy of the working config used for painting
+        Glb::Model s_model; // R6 mesh from assets/Roblox.glb (may be empty)
+        // Indices into s_model.parts for the exact overlays (-1 = absent).
+        int s_headPart = -1, s_torsoPart = -1;
+        int s_leftArmPart = -1, s_rightArmPart = -1;
+        int s_leftLegPart = -1, s_rightLegPart = -1;
+
+        // Character orbit (dragged in the preview window).
+        float s_yaw = -0.5f;
+        float s_pitch = 0.10f;
+        bool  s_dragging = false;
+        POINT s_lastMouse{ 0, 0 };
 
         const wchar_t* kClass = L"agentlol_preview";
 
@@ -143,71 +160,314 @@ namespace UI::Preview
             return sz.cx;
         }
 
-        // ---- Sandbox scene ------------------------------------------------
-        // Gray blocky R6-style stand-in, drawn with a simple 3D face.
-        void Character(HDC dc, int cx, int feetY, int H)
+        // ---- Tiny software 3D renderer -----------------------------------
+        // The R6 body is six boxes; project them with yaw/pitch, shade each
+        // face by its normal and paint back to front (painter's algorithm).
+        struct V3 { float x, y, z; };
+
+        V3 Rotate(V3 p, float yaw, float pitch)
         {
-            const COLORREF face = RGB(130, 130, 130);
-            const COLORREF side = RGB(92, 92, 92);
-            const COLORREF top = RGB(165, 165, 165);
-            const int depth = std::max(2, H / 24);
-
-            auto block = [&](int x0, int y0, int x1, int y1) {
-                POINT sidePts[4] = { { x1, y0 }, { x1 + depth, y0 - depth },
-                                    { x1 + depth, y1 - depth }, { x1, y1 } };
-                POINT topPts[4] = { { x0, y0 }, { x1, y0 },
-                                   { x1 + depth, y0 - depth }, { x0 + depth, y0 - depth } };
-                HGDIOBJ op = SelectObject(dc, GetStockObject(NULL_PEN));
-                HBRUSH sb = CreateSolidBrush(side);
-                HGDIOBJ ob = SelectObject(dc, sb);
-                Polygon(dc, sidePts, 4);
-                HBRUSH tb = CreateSolidBrush(top);
-                SelectObject(dc, tb);
-                Polygon(dc, topPts, 4);
-                SelectObject(dc, ob);
-                SelectObject(dc, op);
-                DeleteObject(sb);
-                DeleteObject(tb);
-                Fill(dc, x0, y0, x1, y1, face);
-            };
-
-            const int headH = (int)(H * 0.18f);
-            const int torsoH = (int)(H * 0.30f);
-            const int legH = (int)(H * 0.40f);
-            const int torsoW = (int)(H * 0.20f);
-            const int armW = (int)(H * 0.075f);
-            const int legW = (int)(H * 0.085f);
-
-            const int legsTop = feetY - legH;
-            const int torsoTop = legsTop - torsoH;
-            const int headTop = torsoTop - headH - H / 50;
-
-            block(cx - legW - 1, legsTop, cx - 1, feetY);
-            block(cx + 1, legsTop, cx + legW + 1, feetY);
-            block(cx - torsoW / 2, torsoTop, cx + torsoW / 2, legsTop);
-            block(cx - torsoW / 2 - armW, torsoTop + H / 60, cx - torsoW / 2, legsTop - H / 40);
-            block(cx + torsoW / 2, torsoTop + H / 60, cx + torsoW / 2 + armW, legsTop - H / 40);
-            block(cx - headH / 2, headTop, cx + headH / 2, headTop + headH);
+            const float c = std::cos(yaw), s = std::sin(yaw);
+            const V3 q{ p.x * c + p.z * s, p.y, -p.x * s + p.z * c };
+            const float c2 = std::cos(pitch), s2 = std::sin(pitch);
+            return { q.x, q.y * c2 - q.z * s2, q.y * s2 + q.z * c2 };
         }
 
-        void Skeleton(HDC dc, int cx, int feetY, int H, COLORREF c)
+        POINT Project(V3 p, float ox, float oy, float scale)
         {
-            const int headY = feetY - (int)(H * 0.90f);
-            const int neckY = feetY - (int)(H * 0.72f);
-            const int hipY = feetY - (int)(H * 0.42f);
-            const int kneeY = feetY - (int)(H * 0.20f);
-            const int sw = (int)(H * 0.11f);
+            const float persp = 1.0f / (1.0f + p.z * 0.045f);
+            return { (LONG)std::lround(ox + p.x * scale * persp),
+                     (LONG)std::lround(oy - p.y * scale * persp) };
+        }
 
-            Circle(dc, cx, headY, (int)(H * 0.07f), c);
-            Line(dc, cx, neckY, cx, hipY, c);
-            Line(dc, cx - sw, neckY + H / 33, cx + sw, neckY + H / 33, c);
-            Line(dc, cx - sw, neckY + H / 33, cx - sw, hipY - H / 20, c);
-            Line(dc, cx + sw, neckY + H / 33, cx + sw, hipY - H / 20, c);
-            Line(dc, cx - H / 20, hipY, cx + H / 20, hipY, c);
-            Line(dc, cx - H / 20, hipY, cx - H / 17, kneeY, c);
-            Line(dc, cx - H / 17, kneeY, cx - H / 14, feetY, c);
-            Line(dc, cx + H / 20, hipY, cx + H / 17, kneeY, c);
-            Line(dc, cx + H / 17, kneeY, cx + H / 14, feetY, c);
+        struct FaceQuad
+        {
+            POINT q[4];
+            int   n;
+            float depth;
+            int   shade;
+        };
+
+        struct Bounds { int x0, y0, x1, y1; };
+
+        void BuildCharacterFaces(std::vector<FaceQuad>& faces, Bounds& out,
+                                 float ox, float oy, float H, float yaw, float pitch)
+        {
+            const float scale = H / 5.2f;
+            struct Part { V3 mn, mx; };
+            // Classic R6 proportions in studs, y up, centred on the body.
+            const Part parts[] = {
+                { { -1.0f, -2.6f, -0.5f }, {  0.0f, -0.6f, 0.5f } }, // left leg
+                { {  0.0f, -2.6f, -0.5f }, {  1.0f, -0.6f, 0.5f } }, // right leg
+                { { -1.0f, -0.6f, -0.5f }, {  1.0f,  1.4f, 0.5f } }, // torso
+                { { -2.0f, -0.6f, -0.5f }, { -1.0f,  1.4f, 0.5f } }, // left arm
+                { {  1.0f, -0.6f, -0.5f }, {  2.0f,  1.4f, 0.5f } }, // right arm
+                { { -0.6f,  1.4f, -0.6f }, {  0.6f,  2.6f, 0.6f } }, // head
+            };
+            static const int faceIdx[6][4] = {
+                { 0, 2, 6, 4 }, { 1, 5, 7, 3 }, { 0, 4, 5, 1 },
+                { 2, 3, 7, 6 }, { 0, 1, 3, 2 }, { 4, 6, 7, 5 },
+            };
+            static const V3 faceN[6] = {
+                { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 },
+                { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 },
+            };
+
+            out = Bounds{ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30) };
+
+            for (const Part& part : parts)
+            {
+                POINT pts[8];
+                float depth[8];
+                for (int i = 0; i < 8; ++i)
+                {
+                    V3 corner{ (i & 1) ? part.mx.x : part.mn.x,
+                               (i & 2) ? part.mx.y : part.mn.y,
+                               (i & 4) ? part.mx.z : part.mn.z };
+                    V3 rot = Rotate(corner, yaw, pitch);
+                    pts[i] = Project(rot, ox, oy, scale);
+                    depth[i] = rot.z;
+                    out.x0 = std::min(out.x0, (int)pts[i].x);
+                    out.y0 = std::min(out.y0, (int)pts[i].y);
+                    out.x1 = std::max(out.x1, (int)pts[i].x);
+                    out.y1 = std::max(out.y1, (int)pts[i].y);
+                }
+                for (int f = 0; f < 6; ++f)
+                {
+                    FaceQuad fq;
+                    fq.n = 4;
+                    fq.depth = 0.0f;
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        fq.q[k] = pts[faceIdx[f][k]];
+                        fq.depth += depth[faceIdx[f][k]];
+                    }
+                    fq.depth /= 4.0f;
+                    const V3 n = Rotate(faceN[f], yaw, pitch);
+                    float lam = n.x * 0.35f + n.y * 0.50f - n.z * 0.75f;
+                    lam = std::clamp(lam * 0.5f + 0.5f, 0.0f, 1.0f);
+                    fq.shade = (int)(62.0f + 115.0f * lam);
+                    faces.push_back(fq);
+                }
+            }
+
+            std::sort(faces.begin(), faces.end(),
+                      [](const FaceQuad& a, const FaceQuad& b) { return a.depth > b.depth; });
+        }
+
+        // Projects the loaded GLB triangle soup (same orbit + perspective).
+        // partBounds receives the projected bounds of every body part.
+        void BuildModelFaces(std::vector<FaceQuad>& faces, Bounds& out,
+                             std::vector<Bounds>& partBounds,
+                             float ox, float oy, float H, float yaw, float pitch)
+        {
+            const float scale = H / 5.2f;
+            const size_t vcount = s_model.positions.size() / 3;
+            std::vector<V3> rot(vcount);
+            std::vector<POINT> proj(vcount);
+            std::vector<float> zs(vcount);
+            out = Bounds{ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30) };
+            for (size_t i = 0; i < vcount; ++i)
+            {
+                V3 v{ s_model.positions[i * 3], s_model.positions[i * 3 + 1], s_model.positions[i * 3 + 2] };
+                rot[i] = Rotate(v, yaw, pitch);
+                proj[i] = Project(rot[i], ox, oy, scale);
+                zs[i] = rot[i].z;
+                out.x0 = std::min(out.x0, (int)proj[i].x);
+                out.y0 = std::min(out.y0, (int)proj[i].y);
+                out.x1 = std::max(out.x1, (int)proj[i].x);
+                out.y1 = std::max(out.y1, (int)proj[i].y);
+            }
+
+            // Exact projected bounds per body part.
+            const Bounds empty{ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30) };
+            partBounds.assign(s_model.parts.size(), empty);
+            for (size_t pi = 0; pi < s_model.parts.size(); ++pi)
+            {
+                const Glb::Part& part = s_model.parts[pi];
+                Bounds& bb = partBounds[pi];
+                for (size_t i = part.firstVertex;
+                     i < part.firstVertex + part.vertexCount && i < vcount; ++i)
+                {
+                    bb.x0 = std::min(bb.x0, (int)proj[i].x);
+                    bb.y0 = std::min(bb.y0, (int)proj[i].y);
+                    bb.x1 = std::max(bb.x1, (int)proj[i].x);
+                    bb.y1 = std::max(bb.y1, (int)proj[i].y);
+                }
+            }
+            for (size_t t = 0; t + 2 < s_model.indices.size(); t += 3)
+            {
+                const uint32_t a = s_model.indices[t];
+                const uint32_t b = s_model.indices[t + 1];
+                const uint32_t c = s_model.indices[t + 2];
+                FaceQuad fq;
+                fq.n = 3;
+                fq.q[0] = proj[a];
+                fq.q[1] = proj[b];
+                fq.q[2] = proj[c];
+                fq.depth = (zs[a] + zs[b] + zs[c]) / 3.0f;
+
+                const V3 e1{ rot[b].x - rot[a].x, rot[b].y - rot[a].y, rot[b].z - rot[a].z };
+                const V3 e2{ rot[c].x - rot[a].x, rot[c].y - rot[a].y, rot[c].z - rot[a].z };
+                const V3 nrm{ e1.y * e2.z - e1.z * e2.y,
+                              e1.z * e2.x - e1.x * e2.z,
+                              e1.x * e2.y - e1.y * e2.x };
+                const float len = std::sqrt(nrm.x * nrm.x + nrm.y * nrm.y + nrm.z * nrm.z);
+                float lam = len > 1e-6f
+                    ? (nrm.x * 0.35f + nrm.y * 0.50f - nrm.z * 0.75f) / len
+                    : 0.0f;
+                lam = std::clamp(std::fabs(lam) * 0.5f + 0.5f, 0.0f, 1.0f);
+                fq.shade = (int)(62.0f + 115.0f * lam);
+                faces.push_back(fq);
+            }
+            std::sort(faces.begin(), faces.end(),
+                      [](const FaceQuad& a, const FaceQuad& b) { return a.depth > b.depth; });
+        }
+
+        std::string ExeDir()
+        {
+            char buf[MAX_PATH];
+            DWORD len = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+            std::string path(buf, len);
+            size_t slash = path.find_last_of("\\/");
+            return slash == std::string::npos ? std::string(".") : path.substr(0, slash);
+        }
+
+        // Loads assets/Roblox.glb and normalizes it to the same 5.2-stud space
+        // the box character uses (centred, feet at -2.6).
+        void LoadCharacterModel()
+        {
+            if (!Glb::LoadFromFile(ExeDir() + "\\assets\\Roblox.glb", s_model))
+                return; // fall back to the box character
+            if (s_model.indices.size() / 3 > 20000)
+            {
+                s_model.Clear();
+                return;
+            }
+            float mn[3] = { 1e30f, 1e30f, 1e30f };
+            float mx[3] = { -1e30f, -1e30f, -1e30f };
+            for (size_t i = 0; i + 2 < s_model.positions.size(); i += 3)
+                for (int a = 0; a < 3; ++a)
+                {
+                    mn[a] = std::min(mn[a], s_model.positions[i + a]);
+                    mx[a] = std::max(mx[a], s_model.positions[i + a]);
+                }
+            const float height = std::max(mx[1] - mn[1], 1e-3f);
+            const float k = 5.2f / height;
+            const float centerX = (mn[0] + mx[0]) * 0.5f;
+            const float centerZ = (mn[2] + mx[2]) * 0.5f;
+            for (size_t i = 0; i + 2 < s_model.positions.size(); i += 3)
+            {
+                s_model.positions[i]     = (s_model.positions[i]     - centerX) * k;
+                s_model.positions[i + 1] = (s_model.positions[i + 1] - mn[1]) * k - 2.6f;
+                s_model.positions[i + 2] = (s_model.positions[i + 2] - centerZ) * k;
+            }
+
+            // Map body parts by name for the exact overlays.
+            for (int i = 0; i < (int)s_model.parts.size(); ++i)
+            {
+                std::string n = s_model.parts[i].name;
+                for (char& ch : n)
+                    ch = (char)std::tolower((unsigned char)ch);
+                if (n.find("head") != std::string::npos) s_headPart = i;
+                else if (n.find("torso") != std::string::npos) s_torsoPart = i;
+                else if (n.find("arm") != std::string::npos)
+                {
+                    if (n.find("left") != std::string::npos) s_leftArmPart = i;
+                    else s_rightArmPart = i;
+                }
+                else if (n.find("leg") != std::string::npos)
+                {
+                    if (n.find("left") != std::string::npos) s_leftLegPart = i;
+                    else s_rightLegPart = i;
+                }
+            }
+        }
+
+        void DrawFaces(HDC dc, const std::vector<FaceQuad>& faces)        {
+            HGDIOBJ op = SelectObject(dc, GetStockObject(NULL_PEN));
+            for (const FaceQuad& fq : faces)
+            {
+                HBRUSH br = CreateSolidBrush(RGB(fq.shade, fq.shade, fq.shade));
+                HGDIOBJ ob = SelectObject(dc, br);
+                Polygon(dc, fq.q, fq.n);
+                SelectObject(dc, ob);
+                DeleteObject(br);
+            }
+            SelectObject(dc, op);
+        }
+
+        void DrawSkeleton3D(HDC dc, float ox, float oy, float H, float yaw, float pitch, COLORREF c)
+        {
+            const float scale = H / 5.2f;
+            const V3 segs[][2] = {
+                { { 0, 2.6f, 0 }, { 0, 1.4f, 0 } },     // head - neck
+                { { 0, 1.4f, 0 }, { 0, -0.6f, 0 } },    // spine
+                { { -1, 1.4f, 0 }, { 1, 1.4f, 0 } },    // shoulders
+                { { -1, 1.4f, 0 }, { -1.5f, -0.5f, 0 } },
+                { { 1, 1.4f, 0 }, { 1.5f, -0.5f, 0 } },
+                { { -0.5f, -0.6f, 0 }, { 0.5f, -0.6f, 0 } }, // hips
+                { { -0.5f, -0.6f, 0 }, { -0.5f, -1.6f, 0 } },
+                { { -0.5f, -1.6f, 0 }, { -0.5f, -2.6f, 0 } },
+                { { 0.5f, -0.6f, 0 }, { 0.5f, -1.6f, 0 } },
+                { { 0.5f, -1.6f, 0 }, { 0.5f, -2.6f, 0 } },
+            };
+            for (const auto& seg : segs)
+            {
+                POINT a = Project(Rotate(seg[0], yaw, pitch), ox, oy, scale);
+                POINT b = Project(Rotate(seg[1], yaw, pitch), ox, oy, scale);
+                Line(dc, a.x, a.y, b.x, b.y, c);
+            }
+            POINT hc = Project(Rotate(V3{ 0, 1.9f, 0 }, yaw, pitch), ox, oy, scale);
+            Circle(dc, hc.x, hc.y, (int)(H * 0.07f), c);
+        }
+
+        // R6 skeleton shaped like a joint tree: head down through the torso,
+        // branching out to the ends of the arms, then a short split at the
+        // hips and down each leg.
+        void DrawSkeletonExact(HDC dc, const std::vector<Bounds>& partBounds)
+        {
+            auto part = [&](int idx) -> const Bounds* {
+                return (idx >= 0 && idx < (int)partBounds.size()) ? &partBounds[idx] : nullptr;
+            };
+            const Bounds* head = part(s_headPart);
+            const Bounds* torso = part(s_torsoPart);
+            const Bounds* lArm = part(s_leftArmPart);
+            const Bounds* rArm = part(s_rightArmPart);
+            const Bounds* lLeg = part(s_leftLegPart);
+            const Bounds* rLeg = part(s_rightLegPart);
+            if (!torso)
+                return;
+
+            const COLORREF c = RGB(235, 235, 235);
+            auto midX = [](const Bounds& b) { return (b.x0 + b.x1) / 2; };
+            auto midY = [](const Bounds& b) { return (b.y0 + b.y1) / 2; };
+            const int tx = midX(*torso);
+
+            // Head down through the torso, stopping at the hips.
+            if (head)
+                Line(dc, midX(*head), midY(*head), tx, torso->y1, c);
+            else
+                Line(dc, tx, torso->y0, tx, torso->y1, c);
+
+            // Arms: straight horizontal lines, then partway down to the hand.
+            const int shoulderY = torso->y0 + (torso->y1 - torso->y0) / 5;
+            auto armLines = [&](const Bounds& b) {
+                const int x = midX(b);
+                Line(dc, tx, shoulderY, x, shoulderY, c);
+                Line(dc, x, shoulderY, x, shoulderY + (b.y1 - shoulderY) * 3 / 4, c);
+            };
+            if (lArm) armLines(*lArm);
+            if (rArm) armLines(*rArm);
+
+            // Hips: a bit to each side, then partway down the legs.
+            auto legLines = [&](const Bounds& b) {
+                const int x = midX(b);
+                Line(dc, tx, torso->y1, x, torso->y1, c);
+                Line(dc, x, torso->y1, x, torso->y1 + (b.y1 - torso->y1) * 3 / 4, c);
+            };
+            if (lLeg) legLines(*lLeg);
+            if (rLeg) legLines(*rLeg);
         }
 
         void CornerBox(HDC dc, int x0, int y0, int x1, int y1, COLORREF c)
@@ -255,28 +515,40 @@ namespace UI::Preview
             const char* weapon = "SMG";
 
             const int H = std::min((int)(sh * 0.62f), 200);
-            const int cx = sc.left + sw / 2 - H / 48; // centred (offset half the 3D depth)
-
-            // Ground line sits under the feet, with the character centred in
-            // the scene vertically.
-            const int groundY = sc.top + sh / 2 + H / 2;
+            const float ox = (float)(sc.left + sw / 2);
+            const float oy = (float)(sc.top + sh / 2);
+            const int cx = (int)ox;
+            const int groundY = (int)oy + H / 2;
             Line(dc, sc.left + 8, groundY, sc.right - 8, groundY, Ref(p.border));
 
-            const int feetY = groundY - 3;
             const bool inRange = distance <= cfg.espMaxDistance;
 
-            const int bx0 = cx - (int)(H * 0.30f);
-            const int bx1 = cx + (int)(H * 0.30f);
-            const int by0 = feetY - H - 6;
-            const int by1 = feetY + 2;
+            // Project the 3D body once; the 2D overlays hug its bounds.
+            std::vector<FaceQuad> bodyFaces;
+            std::vector<Bounds> partBounds;
+            Bounds pb;
+            if (!s_model.indices.empty())
+                BuildModelFaces(bodyFaces, pb, partBounds, ox, oy, (float)H, s_yaw, s_pitch);
+            else
+                BuildCharacterFaces(bodyFaces, pb, ox, oy, (float)H, s_yaw, s_pitch);
 
-            // Tracer (behind everything).
+            const int bx0 = pb.x0 - 2;
+            const int bx1 = pb.x1 + 2;
+            const int by0 = pb.y0 - 2;
+            const int by1 = pb.y1 + 2;
+
+            // Tracer (behind everything). Exact: it ends on the head centre
+            // when the model parts are known, else at the ground under feet.
             if (cfg.espTracers && inRange)
             {
                 int fromY = sc.bottom;
                 if (cfg.espTracerOrigin == 1) fromY = (sc.top + sc.bottom) / 2;
                 else if (cfg.espTracerOrigin == 2) fromY = sc.top;
-                Line(dc, sc.left + sw / 2, fromY, cx, groundY,
+                ImVec2 end((float)cx, (float)groundY);
+                if (s_headPart >= 0 && s_headPart < (int)partBounds.size())
+                    end = ImVec2((partBounds[s_headPart].x0 + partBounds[s_headPart].x1) * 0.5f,
+                                 (partBounds[s_headPart].y0 + partBounds[s_headPart].y1) * 0.5f);
+                Line(dc, sc.left + sw / 2, fromY, (int)end.x, (int)end.y,
                      Mix(Ref(0xFFFFFFFF), Ref(p.panelBg), 0.35f));
             }
 
@@ -294,10 +566,15 @@ namespace UI::Preview
                 }
             }
 
-            Character(dc, cx, feetY, H);
+            DrawFaces(dc, bodyFaces);
 
             if (cfg.espSkeleton && inRange)
-                Skeleton(dc, cx, feetY, H, RGB(235, 235, 235));
+            {
+                if (!partBounds.empty())
+                    DrawSkeletonExact(dc, partBounds);
+                else
+                    DrawSkeleton3D(dc, ox, oy, (float)H, s_yaw, s_pitch, RGB(235, 235, 235));
+            }
 
             // Box styles.
             if (cfg.espBoxes && inRange)
@@ -397,6 +674,11 @@ namespace UI::Preview
 
             if (!inRange)
                 Text(dc, s_fSmall, sc.left + 10, sc.top + 8, Ref(p.textDisabled), "Out of range");
+
+            // Interaction hint.
+            const char* hint = "Drag to rotate";
+            Text(dc, s_fSmall, sc.left + sw / 2 - TextWidth(dc, s_fSmall, hint) / 2,
+                 sc.bottom - 16, Ref(p.textDisabled), hint);
         }
 
         void Paint(HDC target, int w, int h)
@@ -421,6 +703,30 @@ namespace UI::Preview
                 return 1;
             case WM_SIZE:
                 ApplyRegion(hwnd);
+                return 0;
+            case WM_LBUTTONDOWN:
+                SetCapture(hwnd);
+                s_dragging = true;
+                s_lastMouse.x = GET_X_LPARAM(lParam);
+                s_lastMouse.y = GET_Y_LPARAM(lParam);
+                return 0;
+            case WM_MOUSEMOVE:
+                if (s_dragging)
+                {
+                    const int mx = GET_X_LPARAM(lParam);
+                    const int my = GET_Y_LPARAM(lParam);
+                    s_yaw += (mx - s_lastMouse.x) * 0.012f;
+                    s_pitch = std::clamp(s_pitch + (my - s_lastMouse.y) * 0.008f, -0.6f, 0.6f);
+                    s_lastMouse.x = mx;
+                    s_lastMouse.y = my;
+                }
+                return 0;
+            case WM_LBUTTONUP:
+                if (s_dragging)
+                {
+                    ReleaseCapture();
+                    s_dragging = false;
+                }
                 return 0;
             case WM_CLOSE:
                 ShowWindow(hwnd, SW_HIDE);
@@ -477,6 +783,8 @@ namespace UI::Preview
         s_fSmall = makeFont(12, FW_NORMAL);
         s_fSemi = makeFont(12, FW_SEMIBOLD);
         s_fTitle = makeFont(15, FW_SEMIBOLD);
+
+        LoadCharacterModel();
     }
 
     void Update(const AppConfig& cfg, bool visible)
