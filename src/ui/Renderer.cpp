@@ -227,22 +227,13 @@ void Renderer::Render()
     if (UI::Theme::FontSmall)
         ImGui::PopFont();
 
-    // Backend status pill (right side of the header row).
-    BackendStatus status = m_backend.GetStatus();
-    const char* statusText = m_cfg.streamerMode ? "Idle" : status.detail.c_str();
-    ImFont* smallFont = UI::Theme::FontSmall ? UI::Theme::FontSmall : ImGui::GetFont();
-    ImVec2 stSize = ImGui::CalcTextSize(statusText);
-    float pillW = stSize.x + 34.0f;
-    float pillH = 22.0f;
-    ImRect pill(ImVec2(winSize.x - 14.0f - pillW, headerY + 14.0f),
-                ImVec2(winSize.x - 14.0f, headerY + 14.0f + pillH));
-    dl->AddRectFilled(pill.Min, pill.Max, p.panelBg, pillH * 0.5f);
-    dl->AddRect(pill.Min, pill.Max, p.border, pillH * 0.5f);
-    ImU32 dotCol = status.connected ? p.text : p.textSecondary;
-    float pulse = 2.6f + (UI::Anim::Enabled ? 0.5f * std::sin(ImGui::GetTime() * 2.4f) : 0.0f);
-    dl->AddCircleFilled(pill.Min + ImVec2(13.0f, pillH * 0.5f), pulse, dotCol, 12);
-    dl->AddText(smallFont, smallFont->FontSize, pill.Min + ImVec2(21.0f, (pillH - stSize.y) * 0.5f),
-                p.textSecondary, statusText);
+    // Preview button (opens the companion ESP sandbox window).
+    {
+        const float bw = 78.0f, bh = 22.0f;
+        ImGui::SetCursorPos(ImVec2(winSize.x - 14.0f - bw, headerY + 14.0f));
+        if (UI::Button("Preview", ImVec2(bw, bh), m_cfg.previewOpen))
+            m_cfg.previewOpen = !m_cfg.previewOpen;
+    }
 
     // ======================= Page body =======================
     ImGui::SetCursorPos(ImVec2(14.0f, headerY + kPageHeaderHeight + 4.0f));

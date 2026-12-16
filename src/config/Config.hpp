@@ -128,6 +128,7 @@ struct AppConfig
     bool  tooltipsEnabled  = true;
     bool  notificationsEnabled = true;
     bool  streamerMode     = false;   // hides account name / personal info
+    bool  previewOpen      = false;   // ESP sandbox companion window
     bool  streamProof      = false;   // hides the window from capture software
     bool  alwaysOnTop      = false;   // keeps the window above others
     bool  vsyncEnabled     = true;

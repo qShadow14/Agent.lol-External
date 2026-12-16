@@ -3,7 +3,6 @@
 #include "backends/imgui_impl_dx11.h"
 #include "backends/imgui_impl_win32.h"
 #include "ui/AuthOverlay.hpp"
-#include "ui/Navigation.hpp"
 #include "ui/PreviewWindow.hpp"
 #include "ui/Theme.hpp"
 
@@ -86,9 +85,8 @@ int Application::Run()
         m_window.BeginFrame();
         m_window.EndFrame(m_configs.Working().vsyncEnabled);
 
-        // Companion ESP preview window: visible on the Visuals tab while signed in.
-        const bool previewVisible = UI::Auth::IsLoggedIn() &&
-            m_configs.Working().currentTab == UI::Navigation::FindTab("visuals");
+        // Companion ESP preview window: opened from the Preview button.
+        const bool previewVisible = UI::Auth::IsLoggedIn() && m_configs.Working().previewOpen;
         UI::Preview::Update(m_configs.Working(), previewVisible);
 
         // Frame cap when VSync is off (Settings > Target FPS).

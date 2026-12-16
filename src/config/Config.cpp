@@ -90,6 +90,7 @@ namespace
         B("compactMode", &c.compactMode);    B("tooltipsEnabled", &c.tooltipsEnabled);
         B("notificationsEnabled", &c.notificationsEnabled);
         B("streamerMode", &c.streamerMode);  B("vsyncEnabled", &c.vsyncEnabled);
+        B("previewOpen", &c.previewOpen);
         B("streamProof", &c.streamProof);    B("alwaysOnTop", &c.alwaysOnTop);
         I("targetFps", &c.targetFps);        I("language", &c.language);
         F("menuScale", &c.menuScale);
