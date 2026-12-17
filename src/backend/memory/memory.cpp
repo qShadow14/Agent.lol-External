@@ -29,6 +29,11 @@ int32_t get_pid_by_name(const char* process_name)
     return 0;
 }
 
+int32_t attach_by_pid(int32_t pid)
+{
+    
+}
+
 std::uint64_t get_image_base_from_pid( std::int32_t pid )
 {
     HANDLE snapshot = CreateToolhelp32Snapshot( TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid );

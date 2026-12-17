@@ -1,7 +1,7 @@
 #ifndef memory_hpp
 #define memory_hpp
 
-#include <Windows.h>
+#include <windows.h>
 
 #include <cstddef>
 #include <cstdint>
