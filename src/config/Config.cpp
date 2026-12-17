@@ -37,6 +37,13 @@ namespace
         B("triggerEnabled", &c.triggerEnabled); F("triggerDelay", &c.triggerDelay);
         F("triggerChance", &c.triggerChance); I("triggerKey", &c.triggerKey);
         B("triggerVisible", &c.triggerVisible);   I("triggerMode", &c.triggerMode);
+        B("silentAim", &c.silentAim);              F("silentAimFov", &c.silentAimFov);
+        F("silentAimChance", &c.silentAimChance);  I("silentAimKey", &c.silentAimKey);
+        B("silentAimVisible", &c.silentAimVisible);
+        B("humanizerEnabled", &c.humanizerEnabled); I("humanizerPreset", &c.humanizerPreset);
+        F("humanizerSmoothing", &c.humanizerSmoothing); F("humanizerJitter", &c.humanizerJitter);
+        F("humanizerVariance", &c.humanizerVariance); F("humanizerOvershoot", &c.humanizerOvershoot);
+        F("humanizerBreakRate", &c.humanizerBreakRate); B("humanizerFatigue", &c.humanizerFatigue);
         I("targetPriority", &c.targetPriority);  U("targetFilters", &c.targetFilters);
         B("stickyTarget", &c.stickyTarget);      F("targetMaxDistance", &c.targetMaxDistance);
         B("recoilControl", &c.recoilControl);    F("recoilHorizontal", &c.recoilHorizontal);
@@ -101,6 +108,7 @@ namespace
         B("animationsEnabled", &c.animationsEnabled); F("uiAnimationSpeed", &c.uiAnimationSpeed);
         B("compactMode", &c.compactMode);    B("tooltipsEnabled", &c.tooltipsEnabled);
         B("notificationsEnabled", &c.notificationsEnabled);
+        I("notificationPosition", &c.notificationPosition);
         B("keybindHud", &c.keybindHud);
         B("streamerMode", &c.streamerMode);  B("vsyncEnabled", &c.vsyncEnabled);
         B("previewOpen", &c.previewOpen);

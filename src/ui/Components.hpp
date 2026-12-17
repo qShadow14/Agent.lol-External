@@ -82,7 +82,6 @@ namespace UI
 
     enum class NotificationType { Info, Success, Warning };
     void PushNotification(const char* title, const char* message, NotificationType type = NotificationType::Info);
-    void RenderNotifications();
     extern bool NotificationsEnabled; // synced from AppConfig by Renderer
     extern bool TooltipsEnabled;      // synced from AppConfig by Renderer
 }

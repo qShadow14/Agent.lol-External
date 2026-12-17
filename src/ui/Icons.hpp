@@ -19,6 +19,7 @@ namespace UI::Icons
         Wrench,
         Settings,
         SlidersHorizontal,
+        Trash,
         Count
     };
 

@@ -154,7 +154,6 @@ void Renderer::Render()
         WindowChrome::AddDragRect(ImRect(ImVec2(0, 0), ImVec2(ImGui::GetIO().DisplaySize.x, 30.0f)));
         DrawStartupLoader(p);
         UI::Auth::RenderLoginOverlay(m_cfg);
-        UI::RenderNotifications();
         return;
     }
 
@@ -295,5 +294,4 @@ void Renderer::Render()
 
     ImGui::PopStyleVar(2);
     UI::Auth::RenderLoginOverlay(m_cfg);
-    UI::RenderNotifications();
 }

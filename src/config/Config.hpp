@@ -34,6 +34,19 @@ struct AppConfig
     int   triggerKey       = 0;
     bool  triggerVisible   = false;
     int   triggerMode      = 0;       // Hold / Toggle
+    bool  silentAim        = false;
+    float silentAimFov     = 180.0f;
+    float silentAimChance  = 100.0f;  // %
+    int   silentAimKey     = 0;
+    bool  silentAimVisible = false;
+    bool  humanizerEnabled = true;
+    int   humanizerPreset  = 1;      // Legit / Balanced / Rage
+    float humanizerSmoothing = 45.0f; // path easing, 0-100
+    float humanizerJitter  = 8.0f;    // micro tremor strength
+    float humanizerVariance = 60.0f;  // ms of reaction-time spread
+    float humanizerOvershoot = 6.0f;  // % past the target before correcting
+    float humanizerBreakRate = 2.0f;  // short pauses per minute
+    bool  humanizerFatigue = false;   // slow precision loss over a session
     int   targetPriority   = 0;       // Crosshair/Distance/Health
     uint32_t targetFilters = 0x3;     // bitmask, see Visuals page options
     bool  stickyTarget     = false;
@@ -143,6 +156,7 @@ struct AppConfig
     bool  compactMode      = false;
     bool  tooltipsEnabled  = true;
     bool  notificationsEnabled = true;
+    int   notificationPosition = 0;  // toast corner: TR / BR / TL / BL
     bool  keybindHud       = true;    // floating keybind list window
     bool  streamerMode     = false;   // hides account name / personal info
     bool  previewOpen      = false;   // ESP sandbox companion window

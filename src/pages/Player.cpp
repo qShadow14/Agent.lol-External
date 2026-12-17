@@ -2,6 +2,7 @@
 #include "imgui_internal.h"
 #include "ui/Animation.hpp"
 #include "ui/Components.hpp"
+#include "ui/Icons.hpp"
 #include "ui/Theme.hpp"
 
 #include <algorithm>
@@ -66,6 +67,22 @@ namespace
     float g_newArmor = 0.0f;
     float g_newDistance = 10.0f;
     int   g_newPing = 20;
+
+    // Removes a player from the roster and keeps the selection valid.
+    void RemovePlayer(int index)
+    {
+        if (index < 0 || index >= (int)g_players.size())
+            return;
+        const std::string name = g_players[index].name;
+        g_players.erase(g_players.begin() + index);
+        if (g_players.empty())
+            g_selected = 0;
+        else if (g_selected >= (int)g_players.size())
+            g_selected = (int)g_players.size() - 1;
+        else if (g_selected > index)
+            g_selected -= 1;
+        UI::PushNotification("Player removed", name.c_str(), UI::NotificationType::Info);
+    }
 
     ImU32 FixAlpha(ImU32 c) { return (c >> 24) == 0 ? (c | 0xFF000000u) : c; }
 
@@ -221,6 +238,7 @@ void RenderPlayerTab(AppConfig& cfg)
             ImGui::Spacing();
         }
 
+        int pendingDelete = -1;
         for (int idx : order)
         {
             const MockPlayer& pl = g_players[idx];
@@ -228,7 +246,11 @@ void RenderPlayerTab(AppConfig& cfg)
             ImVec2 rowPos = ImGui::GetCursorScreenPos();
             float rowH = 34.0f;
             ImRect row(rowPos, rowPos + ImVec2(availW, rowH));
-            ImGui::InvisibleButton((std::string("##pl") + pl.name).c_str(), row.GetSize());
+            const float delW = 22.0f;
+            // Row hit area stops short of the remove button so the two never
+            // fight over the same click.
+            ImGui::InvisibleButton((std::string("##pl") + pl.name).c_str(),
+                                   ImVec2(availW - delW - 6.0f, rowH));
             bool hov = ImGui::IsItemHovered();
             float hovA = UI::Anim::GetBoolProgress(ImGui::GetID(("plhov" + std::string(pl.name)).c_str()), hov, 16.0f);
             float selA = UI::Anim::GetBoolProgress(ImGui::GetID(("plsel" + std::string(pl.name)).c_str()), selected, 16.0f);
@@ -251,8 +273,25 @@ void RenderPlayerTab(AppConfig& cfg)
             if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
                 g_selected = idx;
 
+            // Per-row remove button (Lucide trash), revealed on row hover.
+            ImGui::SetCursorScreenPos(ImVec2(row.Max.x - delW - 4.0f,
+                                            row.Min.y + (rowH - delW) * 0.5f));
+            ImGui::InvisibleButton((std::string("##pldel") + pl.name).c_str(), ImVec2(delW, delW));
+            const bool delHov = ImGui::IsItemHovered();
+            const float delA = UI::Anim::GetBoolProgress(
+                ImGui::GetID(("pldel" + std::string(pl.name)).c_str()), hov || delHov, 16.0f);
+            const ImU32 delCol = ImGui::ColorConvertFloat4ToU32(
+                ImVec4(1, 1, 1, delHov ? 1.0f : delA * 0.5f));
+            UI::Icons::Draw(UI::Icons::Icon::Trash,
+                            ImVec2(row.Max.x - delW * 0.5f - 4.0f, row.Min.y + rowH * 0.5f),
+                            13.0f, delCol);
+            if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+                pendingDelete = idx;
+
             ImGui::SetCursorScreenPos(rowPos + ImVec2(0, rowH + 2.0f));
         }
+        if (pendingDelete >= 0)
+            RemovePlayer(pendingDelete);
         if (order.empty())
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled), "No players match your filters.");
     }
@@ -263,65 +302,77 @@ void RenderPlayerTab(AppConfig& cfg)
     // ======================= Details =======================
     if (UI::BeginSection("Details", "Selected player"))
     {
-        const MockPlayer& pl = g_players[g_selected];
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        ImVec2 pos = ImGui::GetCursorScreenPos();
-
-        // Name + team pill - no avatar icon.
-        ImFont* title = UI::Theme::FontTitle ? UI::Theme::FontTitle : ImGui::GetFont();
-        dl->AddText(title, title->FontSize, pos, p.text, pl.name.c_str());
-        float nameW = title->CalcTextSizeA(title->FontSize, FLT_MAX, 0.0f, pl.name.c_str()).x;
-        TeamPill(pl.team.c_str(), pos + ImVec2(nameW + 10.0f, 6.0f));
-        ImGui::Dummy(ImVec2(0, title->FontSize + 6.0f));
-
-        ImGui::Spacing();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textSecondary), "Health");
-        ImGui::SameLine();
-        char hp[32];
-        std::snprintf(hp, sizeof(hp), "%.0f / 100", pl.health);
-        float right = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(hp).x;
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + right);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.text), "%s", hp);
-        StatBar(pl.health, 100.0f, ImGui::GetContentRegionAvail().x);
-
-        ImGui::Spacing();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textSecondary), "Armor");
-        ImGui::SameLine();
-        char ar[32];
-        std::snprintf(ar, sizeof(ar), "%.0f / 100", pl.armor);
-        right = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(ar).x;
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + right);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.text), "%s", ar);
-        StatBar(pl.armor, 100.0f, ImGui::GetContentRegionAvail().x);
-
-        ImGui::Spacing();
-        UI::Separator();
-        ImGui::Spacing();
-
-        char dist[32], ping[32];
-        std::snprintf(dist, sizeof(dist), "%.1f m", pl.distance);
-        std::snprintf(ping, sizeof(ping), "%d ms", pl.ping);
-        auto infoRow = [&](const char* label, const char* value) {
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textSecondary), "%s", label);
-            ImGui::SameLine();
-            float r = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(value).x;
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + r);
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.text), "%s", value);
-        };
-        infoRow("Weapon", pl.weapon.c_str());
-        infoRow("Distance", dist);
-        infoRow("Ping", ping);
-        infoRow("Position", "Vector3 (mock)");
-
-        ImGui::Spacing();
-        float bw = (ImGui::GetContentRegionAvail().x - 8.0f) * 0.5f;
-        if (UI::Button("Spectate", ImVec2(bw, 30.0f), true))
-            UI::PushNotification("Spectate", "Backend required - UI only.", UI::NotificationType::Warning);
-        ImGui::SameLine();
-        if (UI::Button("Copy Name", ImVec2(bw, 30.0f), false))
+        if (g_players.empty())
         {
-            ImGui::SetClipboardText(pl.name.c_str());
-            UI::PushNotification("Copied", pl.name.c_str(), UI::NotificationType::Success);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled),
+                               "Roster is empty - add a player in the list.");
+        }
+        else
+        {
+            const MockPlayer& pl = g_players[g_selected];
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            ImVec2 pos = ImGui::GetCursorScreenPos();
+
+            // Name + team pill - no avatar icon.
+            ImFont* title = UI::Theme::FontTitle ? UI::Theme::FontTitle : ImGui::GetFont();
+            dl->AddText(title, title->FontSize, pos, p.text, pl.name.c_str());
+            float nameW = title->CalcTextSizeA(title->FontSize, FLT_MAX, 0.0f, pl.name.c_str()).x;
+            TeamPill(pl.team.c_str(), pos + ImVec2(nameW + 10.0f, 6.0f));
+            ImGui::Dummy(ImVec2(0, title->FontSize + 6.0f));
+
+            ImGui::Spacing();
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textSecondary), "Health");
+            ImGui::SameLine();
+            char hp[32];
+            std::snprintf(hp, sizeof(hp), "%.0f / 100", pl.health);
+            float right = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(hp).x;
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + right);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.text), "%s", hp);
+            StatBar(pl.health, 100.0f, ImGui::GetContentRegionAvail().x);
+
+            ImGui::Spacing();
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textSecondary), "Armor");
+            ImGui::SameLine();
+            char ar[32];
+            std::snprintf(ar, sizeof(ar), "%.0f / 100", pl.armor);
+            right = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(ar).x;
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + right);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.text), "%s", ar);
+            StatBar(pl.armor, 100.0f, ImGui::GetContentRegionAvail().x);
+
+            ImGui::Spacing();
+            UI::Separator();
+            ImGui::Spacing();
+
+            char dist[32], ping[32];
+            std::snprintf(dist, sizeof(dist), "%.1f m", pl.distance);
+            std::snprintf(ping, sizeof(ping), "%d ms", pl.ping);
+            auto infoRow = [&](const char* label, const char* value) {
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textSecondary), "%s", label);
+                ImGui::SameLine();
+                float r = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(value).x;
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + r);
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.text), "%s", value);
+            };
+            infoRow("Weapon", pl.weapon.c_str());
+            infoRow("Distance", dist);
+            infoRow("Ping", ping);
+            infoRow("Position", "Vector3 (mock)");
+
+            ImGui::Spacing();
+            float bw = (ImGui::GetContentRegionAvail().x - 8.0f) * 0.5f;
+            if (UI::Button("Spectate", ImVec2(bw, 30.0f), true))
+                UI::PushNotification("Spectate", "Backend required - UI only.", UI::NotificationType::Warning);
+            ImGui::SameLine();
+            if (UI::Button("Copy Name", ImVec2(bw, 30.0f), false))
+            {
+                ImGui::SetClipboardText(pl.name.c_str());
+                UI::PushNotification("Copied", pl.name.c_str(), UI::NotificationType::Success);
+            }
+
+            ImGui::Spacing();
+            if (UI::Button("Remove Player", ImVec2(ImGui::GetContentRegionAvail().x, 28.0f), false))
+                RemovePlayer(g_selected);
         }
     }
     UI::EndSection();

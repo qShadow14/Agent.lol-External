@@ -141,7 +141,7 @@ namespace UI::Icons
                     {
                     case 'm':
                     {
-                        ImVec2 p(Num(), Num());
+                        ImVec2 p = Point();
                         if (rel) { p.x += m_cur.x; p.y += m_cur.y; }
                         m_cur = m_start = p;
                         m_out.push_back(Stroke{ p });
@@ -152,7 +152,7 @@ namespace UI::Icons
                     }
                     case 'l':
                     {
-                        ImVec2 p(Num(), Num());
+                        ImVec2 p = Point();
                         if (rel) { p.x += m_cur.x; p.y += m_cur.y; }
                         LineTo(p);
                         break;
@@ -171,7 +171,7 @@ namespace UI::Icons
                     }
                     case 'c':
                     {
-                        ImVec2 c0(Num(), Num()), c1(Num(), Num()), p(Num(), Num());
+                        ImVec2 c0 = Point(), c1 = Point(), p = Point();
                         if (rel)
                         {
                             c0.x += m_cur.x; c0.y += m_cur.y;
@@ -189,7 +189,7 @@ namespace UI::Icons
                         const ImVec2 c0 = (m_lastCurve == 'c' || m_lastCurve == 's')
                                               ? ImVec2(2 * m_cur.x - m_ctrl.x, 2 * m_cur.y - m_ctrl.y)
                                               : m_cur;
-                        ImVec2 c1(Num(), Num()), p(Num(), Num());
+                        ImVec2 c1 = Point(), p = Point();
                         if (rel)
                         {
                             c1.x += m_cur.x; c1.y += m_cur.y;
@@ -203,7 +203,7 @@ namespace UI::Icons
                     }
                     case 'q':
                     {
-                        ImVec2 c(Num(), Num()), p(Num(), Num());
+                        ImVec2 c = Point(), p = Point();
                         if (rel)
                         {
                             c.x += m_cur.x; c.y += m_cur.y;
@@ -220,7 +220,7 @@ namespace UI::Icons
                         const ImVec2 c = (m_lastCurve == 'q' || m_lastCurve == 't')
                                              ? ImVec2(2 * m_cur.x - m_ctrl.x, 2 * m_cur.y - m_ctrl.y)
                                              : m_cur;
-                        ImVec2 p(Num(), Num());
+                        ImVec2 p = Point();
                         if (rel) { p.x += m_cur.x; p.y += m_cur.y; }
                         FlattenQuad(Cur(), m_cur, c, p);
                         m_ctrl = c;
@@ -233,7 +233,7 @@ namespace UI::Icons
                         const float rx = Num(), ry = Num(), rot = Num();
                         const bool largeArc = Num() != 0.0f;
                         const bool sweep = Num() != 0.0f;
-                        ImVec2 p(Num(), Num());
+                        ImVec2 p = Point();
                         if (rel) { p.x += m_cur.x; p.y += m_cur.y; }
                         FlattenArc(Cur(), m_cur, rx, ry, rot, largeArc, sweep, p);
                         m_cur = p;
@@ -289,6 +289,16 @@ namespace UI::Icons
                 }
                 m_p = end;
                 return v;
+            }
+
+            // Reads one x/y pair. Explicit sequencing matters: ImVec2(Num(), Num())
+            // would let the compiler evaluate the y argument first (MSVC does),
+            // silently swapping coordinates.
+            ImVec2 Point()
+            {
+                const float x = Num();
+                const float y = Num();
+                return ImVec2(x, y);
             }
 
             Stroke& Cur()
@@ -362,6 +372,13 @@ namespace UI::Icons
             "M8 10v4",
             "M8 12H3",
         };
+        const char* kTrash[] = {
+            "M10 11v6",
+            "M14 11v6",
+            "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6",
+            "M3 6h18",
+            "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+        };
 
         struct IconDef
         {
@@ -378,6 +395,7 @@ namespace UI::Icons
             { kWrench,            IM_ARRAYSIZE(kWrench) },
             { kSettings,          IM_ARRAYSIZE(kSettings) },
             { kSlidersHorizontal, IM_ARRAYSIZE(kSlidersHorizontal) },
+            { kTrash,             IM_ARRAYSIZE(kTrash) },
         };
 
         // Parsed lazily on first use, then reused for the rest of the session.

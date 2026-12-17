@@ -19,6 +19,9 @@
     X(AimTeam,          "aimTeamCheck",     "Team Check",   aimTeamCheck) \
     X(Trigger,          "triggerEnabled",   "Trigger",      triggerEnabled) \
     X(TriggerVisible,   "triggerVisible",   "Trigger Vis",  triggerVisible) \
+    X(SilentAim,        "silentAim",        "Silent Aim",   silentAim) \
+    X(SilentAimVisible, "silentAimVisible", "Silent Vis",   silentAimVisible) \
+    X(Humanizer,        "humanizerEnabled", "Humanizer",    humanizerEnabled) \
     X(StickyTarget,     "stickyTarget",     "Sticky",       stickyTarget) \
     X(RecoilControl,    "recoilControl",    "Recoil",       recoilControl) \
     X(RecoilHumanized,  "recoilHumanized",  "Humanized",    recoilHumanized) \

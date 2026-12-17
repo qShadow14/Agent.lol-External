@@ -359,6 +359,7 @@ namespace UI::KeybindHud
         const Entry entries[] = {
             { "Aim Key", cfg.aimKey, &cfg.aimAssist },
             { "Trigger Key", cfg.triggerKey, &cfg.triggerEnabled },
+            { "Silent Key", cfg.silentAimKey, &cfg.silentAim },
             { "ESP Key", cfg.espKey, &cfg.espBoxes },
             { "Speed Key", cfg.speedKey, &cfg.speedEnabled },
             { "Flight Key", cfg.flightKey, &cfg.flightEnabled },
