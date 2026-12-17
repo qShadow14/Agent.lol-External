@@ -43,6 +43,7 @@ set(SOURCES
     src/ui/Theme.cpp
     src/ui/Animation.cpp
     src/ui/Logo.cpp
+    src/ui/Icons.cpp
     src/ui/Navigation.cpp
     src/ui/AuthOverlay.cpp
     src/ui/GlbModel.cpp

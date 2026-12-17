@@ -1,30 +1,18 @@
 #pragma once
 
 #include "imgui.h"
+#include "Icons.hpp"
 #include "../config/Config.hpp"
 
 // Top-bar navigation: centered, icon-only tab strip.
 namespace UI::Navigation
 {
-    enum TabIcon : int
-    {
-        IconHome = 0,
-        IconCombat,
-        IconVisuals,
-        IconMovement,
-        IconPlayer,
-        IconMisc,
-        IconSettings,
-        IconConfigs,
-        IconCount
-    };
-
     struct TabDef
     {
         const char* id;
         const char* label;
         const char* description;
-        TabIcon     icon;
+        Icons::Icon icon;
     };
 
     int           TabCount();

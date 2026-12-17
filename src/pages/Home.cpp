@@ -71,12 +71,12 @@ void RenderHomeTab(AppConfig& cfg, IBackend& backend)
     if (UI::BeginSection("Roblox", "Client connection"))
     {
         // Live attach state from the backend: it opens a handle to the
-        // Roblox process and reports attached / unattached below.
+        // Roblox process and reports attached / detached below.
         const bool attached = status.connected;
-        StatusCard("Roblox client", attached ? "Attached" : "Unattached",
-                   attached ? "ATTACHED" : "UNATTACHED", attached);
+        StatusCard("Roblox client", attached ? "Attached" : "Detached",
+                   attached ? "ATTACHED" : "DETACHED", attached);
         ImGui::Spacing();
-        InfoRow("State", attached ? "Roblox client attached" : "Roblox client unattached",
+        InfoRow("State", attached ? "Roblox client attached" : "Roblox client detached",
                 attached ? p.text : p.textSecondary);
         InfoRow("Server", attached ? "Connected" : "None", p.textDisabled);
         InfoRow("Region", "Hidden", p.textDisabled);
@@ -136,7 +136,7 @@ void RenderHomeTab(AppConfig& cfg, IBackend& backend)
     if (UI::BeginSection("Session", "Account"))
     {
         InfoRow("User", cfg.streamerMode ? "hidden" : UI::Auth::CurrentUser(), p.text);
-        InfoRow("Plan", "Premium", p.text);
+        InfoRow("Plan", "Free", p.text);
         InfoRow("Stream mode", cfg.streamerMode ? "On" : "Off", cfg.streamerMode ? p.text : p.textDisabled);
         ImGui::Spacing();
         UI::Toggle("Streamer Mode", &cfg.streamerMode, &cfg.hotkeys[Bind::StreamerMode], "Hide account details on stream");

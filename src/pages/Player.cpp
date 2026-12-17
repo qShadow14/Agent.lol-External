@@ -8,38 +8,45 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace
 {
     // ---- Mock server data (frontend only) ---------------------------------
     // Replace with a backend feed later: same fields, filled from the game.
+    // Players can also be added manually from the roster's Add Player form.
     struct MockPlayer
     {
-        const char* name;
-        const char* team;
-        const char* weapon;
+        std::string name;
+        std::string team;
+        std::string weapon;
         float health;
         float armor;
         float distance;
         int   ping;
     };
 
-    const MockPlayer kPlayers[] = {
-        { "NovaZaid",   "Alpha", "Assault Rifle", 100.0f, 50.0f, 12.4f, 23 },
-        { "blitzed_kid","Bravo", "Shotgun",         78.0f,  0.0f, 23.1f, 41 },
-        { "0xLunar",    "Alpha", "SMG",             95.0f, 25.0f, 31.7f, 18 },
-        { "Kxriu",      "Bravo", "Sniper",          54.0f,  0.0f, 44.2f, 66 },
-        { "mira.exe",   "Alpha", "Pistol",         100.0f, 75.0f,  8.9f, 12 },
-        { "saintvic",   "Bravo", "Assault Rifle",   31.0f,  0.0f, 57.8f, 87 },
-        { "gl1tch",     "Alpha", "Knife",           88.0f, 10.0f, 19.6f, 33 },
-        { "plutoniium", "Bravo", "LMG",             67.0f, 50.0f, 36.3f, 52 },
-        { "zenn_",      "Alpha", "Shotgun",        100.0f, 25.0f,  5.2f,  9 },
-        { "vyrl",       "Bravo", "SMG",             42.0f,  0.0f, 61.5f, 91 },
-        { "noire",      "Alpha", "Sniper",          91.0f, 50.0f, 27.8f, 29 },
-        { "wraith_01",  "Bravo", "Pistol",          15.0f,  0.0f, 49.9f, 73 },
-    };
-    constexpr int kPlayerCount = (int)(sizeof(kPlayers) / sizeof(kPlayers[0]));
+    std::vector<MockPlayer> MakeDefaultRoster()
+    {
+        return {
+            { "NovaZaid",   "Alpha", "Assault Rifle", 100.0f, 50.0f, 12.4f, 23 },
+            { "blitzed_kid","Bravo", "Shotgun",         78.0f,  0.0f, 23.1f, 41 },
+            { "0xLunar",    "Alpha", "SMG",             95.0f, 25.0f, 31.7f, 18 },
+            { "Kxriu",      "Bravo", "Sniper",          54.0f,  0.0f, 44.2f, 66 },
+            { "mira.exe",   "Alpha", "Pistol",         100.0f, 75.0f,  8.9f, 12 },
+            { "saintvic",   "Bravo", "Assault Rifle",   31.0f,  0.0f, 57.8f, 87 },
+            { "gl1tch",     "Alpha", "Knife",           88.0f, 10.0f, 19.6f, 33 },
+            { "plutoniium", "Bravo", "LMG",             67.0f, 50.0f, 36.3f, 52 },
+            { "zenn_",      "Alpha", "Shotgun",        100.0f, 25.0f,  5.2f,  9 },
+            { "vyrl",       "Bravo", "SMG",             42.0f,  0.0f, 61.5f, 91 },
+            { "noire",      "Alpha", "Sniper",          91.0f, 50.0f, 27.8f, 29 },
+            { "wraith_01",  "Bravo", "Pistol",          15.0f,  0.0f, 49.9f, 73 },
+        };
+    }
+
+    // Mutable roster: the defaults plus any players added from the UI.
+    std::vector<MockPlayer> g_players = MakeDefaultRoster();
 
     // Page-local UI state (mock filters - not persisted).
     char     g_search[64] = "";
@@ -49,6 +56,16 @@ namespace
     bool     g_nearbyOnly = false;
     int      g_nearbyKey = 0; // page-local hotkey for the filter above
     int      g_sort = 0;     // Distance / Name / Health
+
+    // "Add Player" form state.
+    bool  g_showAdd = false;
+    char  g_newName[40] = "";
+    int   g_newTeam = 0;     // index into the team options
+    int   g_newWeapon = 0;   // index into the weapon options
+    float g_newHealth = 100.0f;
+    float g_newArmor = 0.0f;
+    float g_newDistance = 10.0f;
+    int   g_newPing = 20;
 
     ImU32 FixAlpha(ImU32 c) { return (c >> 24) == 0 ? (c | 0xFF000000u) : c; }
 
@@ -110,27 +127,27 @@ void RenderPlayerTab(AppConfig& cfg)
     (void)cfg;
     UI::BeginTab("player");
 
-    // Apply search / distance filters and sorting to the mock roster.
+    // Apply search / distance filters and sorting to the roster.
     std::vector<int> order;
-    for (int i = 0; i < kPlayerCount; ++i)
+    for (int i = 0; i < (int)g_players.size(); ++i)
     {
-        if (!ContainsFold(kPlayers[i].name, g_search))
+        if (!ContainsFold(g_players[i].name.c_str(), g_search))
             continue;
-        if (kPlayers[i].distance > g_maxDistance)
+        if (g_players[i].distance > g_maxDistance)
             continue;
-        if (g_nearbyOnly && kPlayers[i].distance > 50.0f)
+        if (g_nearbyOnly && g_players[i].distance > 50.0f)
             continue;
         order.push_back(i);
     }
     std::sort(order.begin(), order.end(), [](int a, int b) {
         switch (g_sort)
         {
-        case 1: return std::strcmp(kPlayers[a].name, kPlayers[b].name) < 0;
-        case 2: return kPlayers[a].health < kPlayers[b].health;
-        default: return kPlayers[a].distance < kPlayers[b].distance;
+        case 1: return g_players[a].name < g_players[b].name;
+        case 2: return g_players[a].health < g_players[b].health;
+        default: return g_players[a].distance < g_players[b].distance;
         }
     });
-    if (g_selected >= kPlayerCount)
+    if (g_selected >= (int)g_players.size())
         g_selected = 0;
 
     // ======================= Roster =======================
@@ -142,16 +159,71 @@ void RenderPlayerTab(AppConfig& cfg)
         ImGui::InputTextWithHint("##search", "Search players...", g_search, sizeof(g_search));
         ImGui::SameLine();
         char countBuf[32];
-        std::snprintf(countBuf, sizeof(countBuf), "%d / %d", (int)order.size(), kPlayerCount);
+        std::snprintf(countBuf, sizeof(countBuf), "%d / %d", (int)order.size(), (int)g_players.size());
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled), "%s", countBuf);
 
         ImGui::Spacing();
         UI::Separator();
         ImGui::Spacing();
 
+        // ---- Add Player form -------------------------------------------
+        if (UI::Button(g_showAdd ? "Close Add Player" : "Add Player",
+                       ImVec2(availW, 26.0f), false))
+            g_showAdd = !g_showAdd;
+
+        if (g_showAdd)
+        {
+            static const std::vector<const char*> teamOpts = { "Alpha", "Bravo" };
+            static const std::vector<const char*> weaponOpts = {
+                "Assault Rifle", "Shotgun", "SMG", "Sniper", "Pistol", "Knife", "LMG"
+            };
+
+            ImGui::Spacing();
+            ImGui::SetNextItemWidth(availW);
+            ImGui::InputTextWithHint("##newname", "Player name...", g_newName, sizeof(g_newName));
+            UI::Dropdown("Team", &g_newTeam, teamOpts);
+            UI::Dropdown("Weapon", &g_newWeapon, weaponOpts);
+            UI::Slider("Health", &g_newHealth, 0.0f, 100.0f, "%.0f");
+            UI::Slider("Armor", &g_newArmor, 0.0f, 100.0f, "%.0f");
+            UI::Slider("Distance", &g_newDistance, 0.0f, 250.0f, "%.1f m");
+            UI::SliderInt("Ping", &g_newPing, 0, 300, "%d ms");
+            ImGui::Spacing();
+            float halfW = (availW - 8.0f) * 0.5f;
+            if (UI::Button("Add", ImVec2(halfW, 28.0f), true) && g_newName[0])
+            {
+                MockPlayer np;
+                np.name = g_newName;
+                np.team = teamOpts[g_newTeam];
+                np.weapon = weaponOpts[g_newWeapon];
+                np.health = g_newHealth;
+                np.armor = g_newArmor;
+                np.distance = g_newDistance;
+                np.ping = g_newPing;
+                g_players.push_back(np);
+                g_selected = (int)g_players.size() - 1;
+                g_newName[0] = 0;
+                g_showAdd = false;
+                UI::PushNotification("Player added", np.name.c_str(), UI::NotificationType::Success);
+            }
+            ImGui::SameLine();
+            if (UI::Button("Reset", ImVec2(halfW, 28.0f), false))
+            {
+                g_newName[0] = 0;
+                g_newTeam = 0;
+                g_newWeapon = 0;
+                g_newHealth = 100.0f;
+                g_newArmor = 0.0f;
+                g_newDistance = 10.0f;
+                g_newPing = 20;
+            }
+            ImGui::Spacing();
+            UI::Separator();
+            ImGui::Spacing();
+        }
+
         for (int idx : order)
         {
-            const MockPlayer& pl = kPlayers[idx];
+            const MockPlayer& pl = g_players[idx];
             bool selected = (idx == g_selected);
             ImVec2 rowPos = ImGui::GetCursorScreenPos();
             float rowH = 34.0f;
@@ -174,7 +246,7 @@ void RenderPlayerTab(AppConfig& cfg)
             // Name only - no avatar or stat icons in the roster.
             ImFont* semi = UI::Theme::FontSemibold ? UI::Theme::FontSemibold : ImGui::GetFont();
             dl->AddText(semi, semi->FontSize, row.Min + ImVec2(14.0f, (rowH - semi->FontSize) * 0.5f),
-                        p.text, pl.name);
+                        p.text, pl.name.c_str());
 
             if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
                 g_selected = idx;
@@ -191,15 +263,15 @@ void RenderPlayerTab(AppConfig& cfg)
     // ======================= Details =======================
     if (UI::BeginSection("Details", "Selected player"))
     {
-        const MockPlayer& pl = kPlayers[g_selected];
+        const MockPlayer& pl = g_players[g_selected];
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 pos = ImGui::GetCursorScreenPos();
 
         // Name + team pill - no avatar icon.
         ImFont* title = UI::Theme::FontTitle ? UI::Theme::FontTitle : ImGui::GetFont();
-        dl->AddText(title, title->FontSize, pos, p.text, pl.name);
-        float nameW = title->CalcTextSizeA(title->FontSize, FLT_MAX, 0.0f, pl.name).x;
-        TeamPill(pl.team, pos + ImVec2(nameW + 10.0f, 6.0f));
+        dl->AddText(title, title->FontSize, pos, p.text, pl.name.c_str());
+        float nameW = title->CalcTextSizeA(title->FontSize, FLT_MAX, 0.0f, pl.name.c_str()).x;
+        TeamPill(pl.team.c_str(), pos + ImVec2(nameW + 10.0f, 6.0f));
         ImGui::Dummy(ImVec2(0, title->FontSize + 6.0f));
 
         ImGui::Spacing();
@@ -236,7 +308,7 @@ void RenderPlayerTab(AppConfig& cfg)
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + r);
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.text), "%s", value);
         };
-        infoRow("Weapon", pl.weapon);
+        infoRow("Weapon", pl.weapon.c_str());
         infoRow("Distance", dist);
         infoRow("Ping", ping);
         infoRow("Position", "Vector3 (mock)");
@@ -248,8 +320,8 @@ void RenderPlayerTab(AppConfig& cfg)
         ImGui::SameLine();
         if (UI::Button("Copy Name", ImVec2(bw, 30.0f), false))
         {
-            ImGui::SetClipboardText(pl.name);
-            UI::PushNotification("Copied", pl.name, UI::NotificationType::Success);
+            ImGui::SetClipboardText(pl.name.c_str());
+            UI::PushNotification("Copied", pl.name.c_str(), UI::NotificationType::Success);
         }
     }
     UI::EndSection();
@@ -272,7 +344,7 @@ void RenderPlayerTab(AppConfig& cfg)
             UI::PushNotification("Filters reset", "Player list restored to defaults.", UI::NotificationType::Info);
         }
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled),
-                           "Roster data is mock - UI only, no game connection.");
+                           "Roster is local - mock defaults plus players you add above.");
     }
     UI::EndSection();
 

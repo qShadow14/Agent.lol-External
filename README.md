@@ -29,7 +29,7 @@ stored in a `configs/` folder beside the exe.
 | `src/ui/Theme.*` | Single source of truth for the monochrome palette, metrics and fonts |
 | `src/ui/Animation.*` | Centralized damping/easing engine used by every widget |
 | `src/ui/Components/` | Reusable primitives: `Toggle`, `Slider`, `Dropdown`, `MultiDropdown`, `Keybind`, `ColorPicker`, `Button`, sections/tabs, notifications, tooltips |
-| `src/ui/Navigation.*` | Sidebar: brand mark, animated selection indicator, hand-drawn tab icons, privacy-aware account footer |
+| `src/ui/Navigation.*` | Sidebar: brand mark, animated selection indicator, Lucide tab icons, privacy-aware account footer |
 | `src/ui/Renderer.*` | Frame shell: sidebar + header + content dispatch, preference sync |
 | `src/pages/` | One render function per tab (`RenderCombatTab`, …) composed only from components |
 | `src/config/` | `AppConfig` settings model + `ConfigManager` (create/rename/delete/switch, `configs/*.cfg` persistence) |

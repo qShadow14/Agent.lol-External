@@ -3,7 +3,6 @@
 #include "Theme.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -12,14 +11,14 @@ namespace UI::Navigation
     namespace
     {
         const TabDef kTabs[] = {
-            { "home",      "Home",           "Dashboard & connection status", IconHome },
-            { "combat",    "Combat",         "Aim assist & targeting", IconCombat },
-            { "visuals",   "Visuals",        "ESP, overlays & effects", IconVisuals },
-            { "movement",  "Movement",       "Speed, flight & physics", IconMovement },
-            { "player",    "Players",        "Players in your server", IconPlayer },
-            { "misc",      "Miscellaneous",  "Automation & utilities", IconMisc },
-            { "settings",  "Settings",       "Appearance & behaviour", IconSettings },
-            { "configs",   "Configurations", "Save & switch profiles", IconConfigs },
+            { "home",      "Home",           "Dashboard & connection status", Icons::Icon::House },
+            { "combat",    "Combat",         "Aim assist & targeting",        Icons::Icon::Swords },
+            { "visuals",   "Visuals",        "ESP, overlays & effects",       Icons::Icon::Eye },
+            { "movement",  "Movement",       "Speed, flight & physics",       Icons::Icon::Move },
+            { "player",    "Players",        "Players in your server",        Icons::Icon::Users },
+            { "misc",      "Miscellaneous",  "Automation & utilities",        Icons::Icon::Wrench },
+            { "settings",  "Settings",       "Appearance & behaviour",        Icons::Icon::Settings },
+            { "configs",   "Configurations", "Save & switch profiles",        Icons::Icon::SlidersHorizontal },
         };
         constexpr int kTabCount = (int)(sizeof(kTabs) / sizeof(kTabs[0]));
 
@@ -43,124 +42,6 @@ namespace UI::Navigation
                                                     ca.w + (cb.w - ca.w) * t });
         }
 
-        void DrawIcon(TabIcon icon, ImVec2 c, float size, ImU32 col)
-        {
-            ImDrawList* dl = ImGui::GetWindowDrawList();
-            float s = size * 0.5f;
-            float th = 1.6f;
-            switch (icon)
-            {
-            case IconHome:
-            {
-                // House: roof + body + door.
-                dl->AddLine(c + ImVec2(-s * 0.95f, 0.0f), c + ImVec2(0.0f, -s * 0.85f), col, th);
-                dl->AddLine(c + ImVec2(0.0f, -s * 0.85f), c + ImVec2(s * 0.95f, 0.0f), col, th);
-                dl->AddRect(c + ImVec2(-s * 0.62f, 0.0f), c + ImVec2(s * 0.62f, s * 0.8f), col, 1.5f, 0, th);
-                dl->AddLine(c + ImVec2(0.0f, s * 0.3f), c + ImVec2(0.0f, s * 0.8f), col, th);
-                break;
-            }
-            case IconPlayer:
-            {
-                // Head + shoulders.
-                dl->AddCircle(c + ImVec2(0.0f, -s * 0.38f), s * 0.3f, col, 20, th);
-                ImVec2 shoulders[13];
-                for (int i = 0; i <= 12; ++i)
-                {
-                    float a = 3.14159f + (i / 12.0f) * 3.14159f;
-                    shoulders[i] = c + ImVec2(std::cos(a) * s * 0.62f,
-                                             s * 0.78f + std::sin(a) * s * 0.55f);
-                }
-                dl->AddPolyline(shoulders, 13, col, false, th);
-                break;
-            }
-            case IconCombat:
-            {
-                // Crossed blades with guards.
-                dl->AddLine(c + ImVec2(-s * 0.8f, -s * 0.85f), c + ImVec2(s * 0.55f, s * 0.5f), col, th);
-                dl->AddLine(c + ImVec2(s * 0.8f, -s * 0.85f), c + ImVec2(-s * 0.55f, s * 0.5f), col, th);
-                dl->AddLine(c + ImVec2(-s * 0.85f, s * 0.55f), c + ImVec2(-s * 0.35f, s * 0.85f), col, th);
-                dl->AddLine(c + ImVec2(s * 0.85f, s * 0.55f), c + ImVec2(s * 0.35f, s * 0.85f), col, th);
-                dl->AddCircleFilled(c + ImVec2(-s * 0.9f, s * 0.9f), 1.6f, col, 8);
-                dl->AddCircleFilled(c + ImVec2(s * 0.9f, s * 0.9f), 1.6f, col, 8);
-                break;
-            }
-            case IconVisuals:
-            {
-                // Crosshair: ring, four ticks and a center dot.
-                dl->AddCircle(c, s * 0.58f, col, 24, th);
-                dl->AddCircleFilled(c, 1.4f, col, 8);
-                dl->AddLine(c + ImVec2(0.0f, -s), c + ImVec2(0.0f, -s * 0.58f), col, th);
-                dl->AddLine(c + ImVec2(0.0f, s * 0.58f), c + ImVec2(0.0f, s), col, th);
-                dl->AddLine(c + ImVec2(-s, 0.0f), c + ImVec2(-s * 0.58f, 0.0f), col, th);
-                dl->AddLine(c + ImVec2(s * 0.58f, 0.0f), c + ImVec2(s, 0.0f), col, th);
-                break;
-            }
-            case IconMovement:
-            {
-                // Speed lines with arrowhead.
-                dl->AddLine(c + ImVec2(-s, -s * 0.45f), c + ImVec2(s * 0.35f, -s * 0.45f), col, th);
-                dl->AddLine(c + ImVec2(-s * 0.75f, 0.0f), c + ImVec2(s * 0.65f, 0.0f), col, th);
-                dl->AddLine(c + ImVec2(-s, s * 0.45f), c + ImVec2(s * 0.35f, s * 0.45f), col, th);
-                ImVec2 head[3] = { c + ImVec2(s * 0.35f, -s * 0.7f), c + ImVec2(s, 0.0f), c + ImVec2(s * 0.35f, s * 0.7f) };
-                dl->AddPolyline(head, 3, col, false, th);
-                break;
-            }
-            case IconMisc:
-            {
-                // Wrench: open-end head + diagonal handle.
-                const ImVec2 head = c + ImVec2(s * 0.30f, -s * 0.30f);
-                const float r = s * 0.40f;
-                const float gap = 0.72f;              // jaw opening (radians)
-                const float gapCenter = -0.785398f;   // jaw faces up-right
-                const float start = gapCenter + gap * 0.5f;
-                const float sweep = 6.28318f - gap;
-                ImVec2 arc[17];
-                for (int i = 0; i <= 16; ++i)
-                {
-                    float a = start + sweep * (i / 16.0f);
-                    arc[i] = head + ImVec2(std::cos(a), std::sin(a)) * r;
-                }
-                dl->AddPolyline(arc, 17, col, false, th);
-                dl->AddLine(c + ImVec2(-s * 0.7f, s * 0.7f), head, col, th * 1.8f);
-                break;
-            }
-            case IconSettings:
-            {
-                // Gear: toothed rim with a center hole.
-                const float rim = s * 0.58f;      // radius where the teeth sit
-                const float toothOut = s * 0.95f; // outer tooth radius
-                for (int i = 0; i < 8; ++i)
-                {
-                    const float a = i / 8.0f * 6.28318f;
-                    const float halfW = 0.16f;
-                    ImVec2 tooth[4] = {
-                        c + ImVec2(std::cos(a - halfW), std::sin(a - halfW)) * rim,
-                        c + ImVec2(std::cos(a + halfW), std::sin(a + halfW)) * rim,
-                        c + ImVec2(std::cos(a + halfW * 0.8f), std::sin(a + halfW * 0.8f)) * toothOut,
-                        c + ImVec2(std::cos(a - halfW * 0.8f), std::sin(a - halfW * 0.8f)) * toothOut,
-                    };
-                    dl->AddConvexPolyFilled(tooth, 4, col);
-                }
-                dl->AddCircle(c, rim, col, 28, th);       // rim
-                dl->AddCircle(c, s * 0.22f, col, 14, th); // center hole
-                break;
-            }
-            case IconConfigs:
-            {
-                // Sliders.
-                float ys[3] = { -s * 0.55f, 0.0f, s * 0.55f };
-                float xs[3] = { s * 0.3f, -s * 0.25f, s * 0.45f };
-                for (int i = 0; i < 3; ++i)
-                {
-                    dl->AddLine(c + ImVec2(-s, ys[i]), c + ImVec2(s, ys[i]), col, th);
-                    dl->AddCircleFilled(c + ImVec2(xs[i], ys[i]), 2.6f, col, 12);
-                }
-                break;
-            }
-            default:
-                break;
-            }
-        }
     }
 
     int TabCount() { return kTabCount; }
@@ -273,7 +154,7 @@ namespace UI::Navigation
             float selProg = Anim::GetBoolProgress(ImGui::GetID(tab.id) ^ 0x5A17, isSelected, 13.0f);
             ImVec2 center(rectMin[i].x + baseW * 0.5f, y + itemH * 0.5f);
             ImU32 iconCol = LerpCol(p.textSecondary, p.text, std::max(selProg, hov));
-            DrawIcon(tab.icon, center, 17.0f * (1.0f + selProg * 0.05f), iconCol);
+            Icons::Draw(tab.icon, center, 17.0f * (1.0f + selProg * 0.05f), iconCol);
 
             // Label slides in with the pill, clipped while it grows.
             if (hov > 0.01f)
