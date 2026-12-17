@@ -1,38 +1,48 @@
-#include <./memory.hpp>
+#include "./memory.hpp"
 
 using namespace std;
 
-int32_t get_pid_by_name(const char* process_name)
+int32_t get_pid_by_name(const wchar_t* process_name)
 {
-    HANDLE snapshot = CreateToolHelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE)
         return 0;
 
-    PROCESSENTRY32 process_entry{};
+    PROCESSENTRY32W process_entry{};
     process_entry.dwSize = sizeof(process_entry);
 
-    if (Process32First(snapshot, &process_entry))
+    if (Process32FirstW(snapshot, &process_entry))
     {
         do
         {
-            if (_stricmp(process_entry.szExeFile, process_name) == 0)
+            if (_wcsicmp(process_entry.szExeFile, process_name) == 0)
             {
                 int32_t pid = process_entry.th32ProcessID;
                 CloseHandle(snapshot);
                 return pid;
             }
-        } while (Process32Next(snapshot, &process_entry));
+        } while (Process32NextW(snapshot, &process_entry));
     }
 
     CloseHandle(snapshot);
     return 0;
 }
 
-bool attach_by_pid(int32_t pid)
+HANDLE attach_by_pid(int32_t pid)
 {
     HANDLE hProc = OpenProcess(PROCESS_VM_READ | PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION, FALSE, pid);
-    return hProc; // testing things lol
+    if (!hProc) return nullptr;
+    return hProc;
+}
+
+bool detach(HANDLE& hProc)
+{
+    if (hProc) {
+        CloseHandle(hProc);
+        hProc = nullptr;
+        return true;
+    }
+    return false;
 }
 
 std::uint64_t get_image_base_from_pid( std::int32_t pid )

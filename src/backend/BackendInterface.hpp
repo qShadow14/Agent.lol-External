@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <windows.h>
 
 // ---------------------------------------------------------------------------
 // Backend seam.
@@ -17,7 +18,7 @@
 struct BackendStatus
 {
     bool        connected = false;
-    std::string label = "Mock backend";
+    std::string label = "backend";
     std::string detail = "Frontend only — awaiting backend";
 };
 
@@ -48,6 +49,7 @@ public:
     void Poll() override {}
     BackendStatus GetStatus() const override { return m_status; }
     bool OnSettingChanged(const std::string& key, const std::string& valueSummary) override;
+    void setStatus(bool connected, std::string label, std::string detail);
 
     // The mock service "accepts" connections so the UI flow is complete.
     bool Connect() override;
@@ -55,4 +57,5 @@ public:
 
 private:
     BackendStatus m_status;
+    HANDLE m_hProc;
 };

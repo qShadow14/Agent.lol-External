@@ -29,6 +29,10 @@ target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 target_compile_definitions(imgui PUBLIC IMGUI_DEFINE_MATH_OPERATORS)
 target_link_libraries(imgui PUBLIC d3d11 dxgi dwmapi)
 
+if(WIN32)
+    enable_language(ASM_MASM)
+endif()
+
 # ---------------------------------------------------------------------------
 # agent.lol external (frontend only — see src/backend for the backend seam)
 # ---------------------------------------------------------------------------
@@ -64,6 +68,8 @@ set(SOURCES
     src/pages/Configurations.cpp
     src/config/Config.cpp
     src/backend/BackendInterface.cpp
+    src/backend/memory/memory.cpp
+    src/backend/memory/syscalls.asm
 )
 
 # Embed the application icon (generated from assets/logo-64.svg).

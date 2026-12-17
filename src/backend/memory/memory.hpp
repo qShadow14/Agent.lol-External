@@ -16,8 +16,10 @@ extern "C"
     long nt_alloc_virtual_mem( HANDLE, PVOID, PSIZE_T, ULONG, ULONG );
 }
 
-std::int32_t get_pid_by_name( const char* process_name );
+std::int32_t get_pid_by_name( const wchar_t* process_name );
 std::uint64_t get_image_base_from_pid( std::int32_t pid );
+HANDLE attach_by_pid(int32_t pid);
+bool detach(HANDLE& hProc);
 
 struct memory_t
 {
