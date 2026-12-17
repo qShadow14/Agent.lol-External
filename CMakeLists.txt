@@ -70,6 +70,7 @@ set(SOURCES
     src/pages/Configurations.cpp
     src/config/Config.cpp
     src/backend/BackendInterface.cpp
+    src/backend/PlayerRoster.cpp
     src/backend/memory/memory.cpp
     src/backend/memory/syscalls.asm
 )

@@ -1,8 +1,8 @@
 #include "Pages.hpp"
 #include "imgui_internal.h"
+#include "backend/PlayerRoster.hpp"
 #include "ui/Animation.hpp"
 #include "ui/Components.hpp"
-#include "ui/Icons.hpp"
 #include "ui/Theme.hpp"
 
 #include <algorithm>
@@ -14,40 +14,8 @@
 
 namespace
 {
-    // ---- Mock server data (frontend only) ---------------------------------
-    // Replace with a backend feed later: same fields, filled from the game.
-    // Players can also be added manually from the roster's Add Player form.
-    struct MockPlayer
-    {
-        std::string name;
-        std::string team;
-        std::string weapon;
-        float health;
-        float armor;
-        float distance;
-        int   ping;
-    };
-
-    std::vector<MockPlayer> MakeDefaultRoster()
-    {
-        return {
-            { "NovaZaid",   "Alpha", "Assault Rifle", 100.0f, 50.0f, 12.4f, 23 },
-            { "blitzed_kid","Bravo", "Shotgun",         78.0f,  0.0f, 23.1f, 41 },
-            { "0xLunar",    "Alpha", "SMG",             95.0f, 25.0f, 31.7f, 18 },
-            { "Kxriu",      "Bravo", "Sniper",          54.0f,  0.0f, 44.2f, 66 },
-            { "mira.exe",   "Alpha", "Pistol",         100.0f, 75.0f,  8.9f, 12 },
-            { "saintvic",   "Bravo", "Assault Rifle",   31.0f,  0.0f, 57.8f, 87 },
-            { "gl1tch",     "Alpha", "Knife",           88.0f, 10.0f, 19.6f, 33 },
-            { "plutoniium", "Bravo", "LMG",             67.0f, 50.0f, 36.3f, 52 },
-            { "zenn_",      "Alpha", "Shotgun",        100.0f, 25.0f,  5.2f,  9 },
-            { "vyrl",       "Bravo", "SMG",             42.0f,  0.0f, 61.5f, 91 },
-            { "noire",      "Alpha", "Sniper",          91.0f, 50.0f, 27.8f, 29 },
-            { "wraith_01",  "Bravo", "Pistol",          15.0f,  0.0f, 49.9f, 73 },
-        };
-    }
-
-    // Mutable roster: the defaults plus any players added from the UI.
-    std::vector<MockPlayer> g_players = MakeDefaultRoster();
+    // The roster itself lives in PlayerRoster (filled by the backend);
+    // this page only renders it.
 
     // Page-local UI state (mock filters - not persisted).
     char     g_search[64] = "";
@@ -57,32 +25,6 @@ namespace
     bool     g_nearbyOnly = false;
     int      g_nearbyKey = 0; // page-local hotkey for the filter above
     int      g_sort = 0;     // Distance / Name / Health
-
-    // "Add Player" form state.
-    bool  g_showAdd = false;
-    char  g_newName[40] = "";
-    int   g_newTeam = 0;     // index into the team options
-    int   g_newWeapon = 0;   // index into the weapon options
-    float g_newHealth = 100.0f;
-    float g_newArmor = 0.0f;
-    float g_newDistance = 10.0f;
-    int   g_newPing = 20;
-
-    // Removes a player from the roster and keeps the selection valid.
-    void RemovePlayer(int index)
-    {
-        if (index < 0 || index >= (int)g_players.size())
-            return;
-        const std::string name = g_players[index].name;
-        g_players.erase(g_players.begin() + index);
-        if (g_players.empty())
-            g_selected = 0;
-        else if (g_selected >= (int)g_players.size())
-            g_selected = (int)g_players.size() - 1;
-        else if (g_selected > index)
-            g_selected -= 1;
-        UI::PushNotification("Player removed", name.c_str(), UI::NotificationType::Info);
-    }
 
     ImU32 FixAlpha(ImU32 c) { return (c >> 24) == 0 ? (c | 0xFF000000u) : c; }
 
@@ -144,27 +86,30 @@ void RenderPlayerTab(AppConfig& cfg)
     (void)cfg;
     UI::BeginTab("player");
 
+    // The roster is filled by the backend (PlayerRoster::Add / Remove).
+    const std::vector<PlayerRoster::Entry>& players = PlayerRoster::All();
+
     // Apply search / distance filters and sorting to the roster.
     std::vector<int> order;
-    for (int i = 0; i < (int)g_players.size(); ++i)
+    for (int i = 0; i < (int)players.size(); ++i)
     {
-        if (!ContainsFold(g_players[i].name.c_str(), g_search))
+        if (!ContainsFold(players[i].name.c_str(), g_search))
             continue;
-        if (g_players[i].distance > g_maxDistance)
+        if (players[i].distance > g_maxDistance)
             continue;
-        if (g_nearbyOnly && g_players[i].distance > 50.0f)
+        if (g_nearbyOnly && players[i].distance > 50.0f)
             continue;
         order.push_back(i);
     }
-    std::sort(order.begin(), order.end(), [](int a, int b) {
+    std::sort(order.begin(), order.end(), [&players](int a, int b) {
         switch (g_sort)
         {
-        case 1: return g_players[a].name < g_players[b].name;
-        case 2: return g_players[a].health < g_players[b].health;
-        default: return g_players[a].distance < g_players[b].distance;
+        case 1: return players[a].name < players[b].name;
+        case 2: return players[a].health < players[b].health;
+        default: return players[a].distance < players[b].distance;
         }
     });
-    if (g_selected >= (int)g_players.size())
+    if (g_selected >= (int)players.size())
         g_selected = 0;
 
     // ======================= Roster =======================
@@ -176,81 +121,21 @@ void RenderPlayerTab(AppConfig& cfg)
         ImGui::InputTextWithHint("##search", "Search players...", g_search, sizeof(g_search));
         ImGui::SameLine();
         char countBuf[32];
-        std::snprintf(countBuf, sizeof(countBuf), "%d / %d", (int)order.size(), (int)g_players.size());
+        std::snprintf(countBuf, sizeof(countBuf), "%d / %d", (int)order.size(), (int)players.size());
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled), "%s", countBuf);
 
         ImGui::Spacing();
         UI::Separator();
         ImGui::Spacing();
 
-        // ---- Add Player form -------------------------------------------
-        if (UI::Button(g_showAdd ? "Close Add Player" : "Add Player",
-                       ImVec2(availW, 26.0f), false))
-            g_showAdd = !g_showAdd;
-
-        if (g_showAdd)
-        {
-            static const std::vector<const char*> teamOpts = { "Alpha", "Bravo" };
-            static const std::vector<const char*> weaponOpts = {
-                "Assault Rifle", "Shotgun", "SMG", "Sniper", "Pistol", "Knife", "LMG"
-            };
-
-            ImGui::Spacing();
-            ImGui::SetNextItemWidth(availW);
-            ImGui::InputTextWithHint("##newname", "Player name...", g_newName, sizeof(g_newName));
-            UI::Dropdown("Team", &g_newTeam, teamOpts);
-            UI::Dropdown("Weapon", &g_newWeapon, weaponOpts);
-            UI::Slider("Health", &g_newHealth, 0.0f, 100.0f, "%.0f");
-            UI::Slider("Armor", &g_newArmor, 0.0f, 100.0f, "%.0f");
-            UI::Slider("Distance", &g_newDistance, 0.0f, 250.0f, "%.1f m");
-            UI::SliderInt("Ping", &g_newPing, 0, 300, "%d ms");
-            ImGui::Spacing();
-            float halfW = (availW - 8.0f) * 0.5f;
-            if (UI::Button("Add", ImVec2(halfW, 28.0f), true) && g_newName[0])
-            {
-                MockPlayer np;
-                np.name = g_newName;
-                np.team = teamOpts[g_newTeam];
-                np.weapon = weaponOpts[g_newWeapon];
-                np.health = g_newHealth;
-                np.armor = g_newArmor;
-                np.distance = g_newDistance;
-                np.ping = g_newPing;
-                g_players.push_back(np);
-                g_selected = (int)g_players.size() - 1;
-                g_newName[0] = 0;
-                g_showAdd = false;
-                UI::PushNotification("Player added", np.name.c_str(), UI::NotificationType::Success);
-            }
-            ImGui::SameLine();
-            if (UI::Button("Reset", ImVec2(halfW, 28.0f), false))
-            {
-                g_newName[0] = 0;
-                g_newTeam = 0;
-                g_newWeapon = 0;
-                g_newHealth = 100.0f;
-                g_newArmor = 0.0f;
-                g_newDistance = 10.0f;
-                g_newPing = 20;
-            }
-            ImGui::Spacing();
-            UI::Separator();
-            ImGui::Spacing();
-        }
-
-        int pendingDelete = -1;
         for (int idx : order)
         {
-            const MockPlayer& pl = g_players[idx];
+            const PlayerRoster::Entry& pl = players[idx];
             bool selected = (idx == g_selected);
             ImVec2 rowPos = ImGui::GetCursorScreenPos();
             float rowH = 34.0f;
             ImRect row(rowPos, rowPos + ImVec2(availW, rowH));
-            const float delW = 22.0f;
-            // Row hit area stops short of the remove button so the two never
-            // fight over the same click.
-            ImGui::InvisibleButton((std::string("##pl") + pl.name).c_str(),
-                                   ImVec2(availW - delW - 6.0f, rowH));
+            ImGui::InvisibleButton((std::string("##pl") + pl.name).c_str(), row.GetSize());
             bool hov = ImGui::IsItemHovered();
             float hovA = UI::Anim::GetBoolProgress(ImGui::GetID(("plhov" + std::string(pl.name)).c_str()), hov, 16.0f);
             float selA = UI::Anim::GetBoolProgress(ImGui::GetID(("plsel" + std::string(pl.name)).c_str()), selected, 16.0f);
@@ -273,25 +158,8 @@ void RenderPlayerTab(AppConfig& cfg)
             if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
                 g_selected = idx;
 
-            // Per-row remove button (Lucide trash), revealed on row hover.
-            ImGui::SetCursorScreenPos(ImVec2(row.Max.x - delW - 4.0f,
-                                            row.Min.y + (rowH - delW) * 0.5f));
-            ImGui::InvisibleButton((std::string("##pldel") + pl.name).c_str(), ImVec2(delW, delW));
-            const bool delHov = ImGui::IsItemHovered();
-            const float delA = UI::Anim::GetBoolProgress(
-                ImGui::GetID(("pldel" + std::string(pl.name)).c_str()), hov || delHov, 16.0f);
-            const ImU32 delCol = ImGui::ColorConvertFloat4ToU32(
-                ImVec4(1, 1, 1, delHov ? 1.0f : delA * 0.5f));
-            UI::Icons::Draw(UI::Icons::Icon::Trash,
-                            ImVec2(row.Max.x - delW * 0.5f - 4.0f, row.Min.y + rowH * 0.5f),
-                            13.0f, delCol);
-            if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
-                pendingDelete = idx;
-
             ImGui::SetCursorScreenPos(rowPos + ImVec2(0, rowH + 2.0f));
         }
-        if (pendingDelete >= 0)
-            RemovePlayer(pendingDelete);
         if (order.empty())
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled), "No players match your filters.");
     }
@@ -302,14 +170,14 @@ void RenderPlayerTab(AppConfig& cfg)
     // ======================= Details =======================
     if (UI::BeginSection("Details", "Selected player"))
     {
-        if (g_players.empty())
+        if (players.empty())
         {
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled),
-                               "Roster is empty - add a player in the list.");
+                               "Roster is empty - waiting for the backend.");
         }
         else
         {
-            const MockPlayer& pl = g_players[g_selected];
+            const PlayerRoster::Entry& pl = players[g_selected];
             ImDrawList* dl = ImGui::GetWindowDrawList();
             ImVec2 pos = ImGui::GetCursorScreenPos();
 
@@ -369,10 +237,6 @@ void RenderPlayerTab(AppConfig& cfg)
                 ImGui::SetClipboardText(pl.name.c_str());
                 UI::PushNotification("Copied", pl.name.c_str(), UI::NotificationType::Success);
             }
-
-            ImGui::Spacing();
-            if (UI::Button("Remove Player", ImVec2(ImGui::GetContentRegionAvail().x, 28.0f), false))
-                RemovePlayer(g_selected);
         }
     }
     UI::EndSection();
@@ -395,7 +259,7 @@ void RenderPlayerTab(AppConfig& cfg)
             UI::PushNotification("Filters reset", "Player list restored to defaults.", UI::NotificationType::Info);
         }
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled),
-                           "Roster is local - mock defaults plus players you add above.");
+                           "Roster is filled by the backend (PlayerRoster::Add / Remove).");
     }
     UI::EndSection();
 

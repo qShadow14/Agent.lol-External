@@ -533,52 +533,93 @@ namespace UI::Preview
             Circle(dc, hc.x, hc.y, (int)(H * 0.07f), c);
         }
 
-        // R6 skeleton shaped like a joint tree: head down through the torso,
-        // branching out to the ends of the arms, then a short split at the
-        // hips and down each leg.
-        void DrawSkeletonExact(HDC dc, const std::vector<Bounds>& partBounds)
+        // R6 skeleton as a joint tree derived from the character's actual 3D
+        // part boxes, projected with the same orbit as the mesh. Joints come
+        // from 3D box centers (continuous under rotation - 2D bounds midpoints
+        // pop when the extreme corner changes) and are damped across frames so
+        // dragging the model glides instead of jittering. Returns false when
+        // there is no usable part data.
+        bool DrawSkeletonExact(HDC dc, float ox, float oy, float H)
         {
-            auto part = [&](int idx) -> const Bounds* {
-                return (idx >= 0 && idx < (int)partBounds.size()) ? &partBounds[idx] : nullptr;
+            if (s_torsoPart < 0)
+                return false;
+
+            const PartBox head = PartBoundsOf(s_model, s_headPart);
+            const PartBox torso = PartBoundsOf(s_model, s_torsoPart);
+            const PartBox lArm = PartBoundsOf(s_model, s_leftArmPart);
+            const PartBox rArm = PartBoundsOf(s_model, s_rightArmPart);
+            const PartBox lLeg = PartBoundsOf(s_model, s_leftLegPart);
+            const PartBox rLeg = PartBoundsOf(s_model, s_rightLegPart);
+            if (!torso.valid)
+                return false;
+
+            enum Joint
+            {
+                JHead, JNeck, JPelvis, JLShoulder, JRShoulder,
+                JLHand, JRHand, JLHip, JRHip, JLFoot, JRFoot, JointCount
             };
-            const Bounds* head = part(s_headPart);
-            const Bounds* torso = part(s_torsoPart);
-            const Bounds* lArm = part(s_leftArmPart);
-            const Bounds* rArm = part(s_rightArmPart);
-            const Bounds* lLeg = part(s_leftLegPart);
-            const Bounds* rLeg = part(s_rightLegPart);
-            if (!torso)
-                return;
+            V3   target[JointCount];
+            bool valid[JointCount] = {};
+            auto set = [&](int j, V3 v) { target[j] = v; valid[j] = true; };
+            auto midXZ = [](const PartBox& b, float y) {
+                return V3{ (b.mn.x + b.mx.x) * 0.5f, y, (b.mn.z + b.mx.z) * 0.5f };
+            };
+
+            set(JNeck, midXZ(torso, torso.mx.y));
+            set(JPelvis, midXZ(torso, torso.mn.y));
+            if (head.valid)
+                set(JHead, V3{ (head.mn.x + head.mx.x) * 0.5f, (head.mn.y + head.mx.y) * 0.5f,
+                               (head.mn.z + head.mx.z) * 0.5f });
+            if (lArm.valid) { set(JLShoulder, midXZ(lArm, lArm.mx.y)); set(JLHand, midXZ(lArm, lArm.mn.y)); }
+            if (rArm.valid) { set(JRShoulder, midXZ(rArm, rArm.mx.y)); set(JRHand, midXZ(rArm, rArm.mn.y)); }
+            if (lLeg.valid) { set(JLHip, midXZ(lLeg, lLeg.mx.y)); set(JLFoot, midXZ(lLeg, lLeg.mn.y)); }
+            if (rLeg.valid) { set(JRHip, midXZ(rLeg, rLeg.mx.y)); set(JRFoot, midXZ(rLeg, rLeg.mn.y)); }
+
+            const float scale = H / 5.2f;
+            static float sx[JointCount], sy[JointCount];
+            static bool  init[JointCount] = {};
+            POINT pt[JointCount];
+            for (int j = 0; j < JointCount; ++j)
+            {
+                if (!valid[j])
+                {
+                    init[j] = false;
+                    continue;
+                }
+                const POINT pp = Project(Rotate(target[j], s_yaw, s_pitch), ox, oy, scale);
+                const float tx = (float)pp.x, ty = (float)pp.y;
+                // Snap on first use (or after a big jump, e.g. model switch);
+                // otherwise ease toward the target for a steady figure.
+                if (!init[j] || std::fabs(sx[j] - tx) + std::fabs(sy[j] - ty) > 60.0f)
+                {
+                    sx[j] = tx;
+                    sy[j] = ty;
+                    init[j] = true;
+                }
+                else
+                {
+                    sx[j] += (tx - sx[j]) * 0.4f;
+                    sy[j] += (ty - sy[j]) * 0.4f;
+                }
+                pt[j] = POINT{ (LONG)std::lround(sx[j]), (LONG)std::lround(sy[j]) };
+            }
 
             const COLORREF c = Ref(FromF(s_cfg.espSkeletonColor));
-            auto midX = [](const Bounds& b) { return (b.x0 + b.x1) / 2; };
-            auto midY = [](const Bounds& b) { return (b.y0 + b.y1) / 2; };
-            const int tx = midX(*torso);
-
-            // Head down through the torso, stopping at the hips.
-            if (head)
-                Line(dc, midX(*head), midY(*head), tx, torso->y1, c);
-            else
-                Line(dc, tx, torso->y0, tx, torso->y1, c);
-
-            // Arms: straight horizontal lines, then partway down to the hand.
-            const int shoulderY = torso->y0 + (torso->y1 - torso->y0) / 5;
-            auto armLines = [&](const Bounds& b) {
-                const int x = midX(b);
-                Line(dc, tx, shoulderY, x, shoulderY, c);
-                Line(dc, x, shoulderY, x, shoulderY + (b.y1 - shoulderY) * 3 / 4, c);
+            auto seg = [&](int a, int b) {
+                if (valid[a] && valid[b])
+                    Line(dc, pt[a].x, pt[a].y, pt[b].x, pt[b].y, c, 2);
             };
-            if (lArm) armLines(*lArm);
-            if (rArm) armLines(*rArm);
-
-            // Hips: a bit to each side, then partway down the legs.
-            auto legLines = [&](const Bounds& b) {
-                const int x = midX(b);
-                Line(dc, tx, torso->y1, x, torso->y1, c);
-                Line(dc, x, torso->y1, x, torso->y1 + (b.y1 - torso->y1) * 3 / 4, c);
-            };
-            if (lLeg) legLines(*lLeg);
-            if (rLeg) legLines(*rLeg);
+            seg(JHead, JNeck);                       // head down the spine
+            seg(JNeck, JPelvis);
+            seg(JNeck, JLShoulder);                   // shoulders
+            seg(JNeck, JRShoulder);
+            seg(JLShoulder, JLHand);                  // arms
+            seg(JRShoulder, JRHand);
+            seg(JPelvis, JLHip);                      // hips
+            seg(JPelvis, JRHip);
+            seg(JLHip, JLFoot);                       // legs
+            seg(JRHip, JRFoot);
+            return true;
         }
 
         void CornerBox(HDC dc, int x0, int y0, int x1, int y1, COLORREF c)
@@ -704,9 +745,8 @@ namespace UI::Preview
 
             if (s_mode == 0 && cfg.espSkeleton && inRange)
             {
-                if (!partBounds.empty())
-                    DrawSkeletonExact(dc, partBounds);
-                else
+                const bool drew = !partBounds.empty() && DrawSkeletonExact(dc, ox, oy, (float)H);
+                if (!drew)
                     DrawSkeleton3D(dc, ox, oy, (float)H, s_yaw, s_pitch, RGB(235, 235, 235));
             }
 
