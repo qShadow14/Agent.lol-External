@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Bindings.hpp"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -128,6 +130,11 @@ struct AppConfig
     bool  autoSprint       = false;
     bool  developerConsole = false;
 
+    // -- Hotkeys -------------------------------------------------------------
+    // One key per bindable row, indexed by Bind::Slot (see Bindings.hpp):
+    // 0 = unbound, 1000+mouse button, otherwise an ImGuiKey.
+    int   hotkeys[Bind::Count] = {};
+
     // -- UI preferences (persisted with the active config) ------------------
     int   currentTab       = 0;
     int   themeVariant     = 0;
@@ -153,6 +160,10 @@ struct NamedConfig
     std::string modified;   // display string (YYYY-MM-DD HH:MM) or "—"
     AppConfig   data;
 };
+
+// AppConfig field a hotkey slot toggles (see Bindings.hpp). Never null for a
+// valid slot.
+bool* FeatureForSlot(AppConfig& cfg, Bind::Slot slot);
 
 class ConfigManager
 {

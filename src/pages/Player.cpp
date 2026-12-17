@@ -47,6 +47,7 @@ namespace
     float    g_maxDistance = 250.0f;
     uint32_t g_filters = 0x3; // Teammates | Enemies
     bool     g_nearbyOnly = false;
+    int      g_nearbyKey = 0; // page-local hotkey for the filter above
     int      g_sort = 0;     // Distance / Name / Health
 
     ImU32 FixAlpha(ImU32 c) { return (c >> 24) == 0 ? (c | 0xFF000000u) : c; }
@@ -293,7 +294,7 @@ void RenderPlayerTab(AppConfig& cfg)
     {
         UI::Slider("Max Distance", &g_maxDistance, 0.0f, 250.0f, "%.0f m");
         UI::MultiDropdown("Show", &g_filters, { "Teammates", "Enemies", "Knocked", "Bots" });
-        UI::Toggle("Nearby Only", &g_nearbyOnly, "Only players within 50 m");
+        UI::Toggle("Nearby Only", &g_nearbyOnly, &g_nearbyKey, "Only players within 50 m");
         UI::Dropdown("Sort By", &g_sort, { "Distance", "Name", "Health" });
         ImGui::Spacing();
         if (UI::Button("Reset Filters", ImVec2(ImGui::GetContentRegionAvail().x, 28.0f), false))

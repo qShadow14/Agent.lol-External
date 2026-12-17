@@ -43,6 +43,10 @@ namespace UI
 
     // --- Controls -------------------------------------------------------------
     bool Toggle(const char* label, bool* value, const char* desc = nullptr, bool enabled = true);
+    // Same row with an inline keybind chip (the small key square) between the
+    // label and the switch. Click the chip to bind, right-click to clear.
+    bool Toggle(const char* label, bool* value, int* key,
+                const char* desc = nullptr, bool enabled = true);
     bool Slider(const char* label, float* value, float minValue, float maxValue,
                 const char* format = "%.0f", const char* desc = nullptr, bool enabled = true);
     bool SliderInt(const char* label, int* value, int minValue, int maxValue,
@@ -70,6 +74,11 @@ namespace UI
     // Call directly after any widget (components do this internally when a
     // description is supplied). Honors the tooltipsEnabled preference.
     void Tooltip(const char* text);
+
+    // True while any keybind row or inline chip is capturing a key. The
+    // keybind overlay uses this to avoid firing a hotkey from the very press
+    // that binds it.
+    bool IsCapturingKeybind();
 
     enum class NotificationType { Info, Success, Warning };
     void PushNotification(const char* title, const char* message, NotificationType type = NotificationType::Info);

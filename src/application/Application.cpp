@@ -100,7 +100,7 @@ int Application::Run()
 
         // Keybind HUD (Settings > Keybind Overlay): a small companion
         // window left of the menu, grey when idle, neon white while held.
-        UI::KeybindHud::Update(working, working.keybindHud);
+        UI::KeybindHud::Update(working, working.keybindHud, UI::Auth::IsLoggedIn());
 
         // Frame cap when VSync is off (Settings > Target FPS).
         static auto s_lastFrame = std::chrono::steady_clock::now();

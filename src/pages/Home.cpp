@@ -134,7 +134,7 @@ void RenderHomeTab(AppConfig& cfg, IBackend& backend)
         InfoRow("Plan", "Premium", p.text);
         InfoRow("Stream mode", cfg.streamerMode ? "On" : "Off", cfg.streamerMode ? p.text : p.textDisabled);
         ImGui::Spacing();
-        UI::Toggle("Streamer Mode", &cfg.streamerMode, "Hide account details on stream");
+        UI::Toggle("Streamer Mode", &cfg.streamerMode, &cfg.hotkeys[Bind::StreamerMode], "Hide account details on stream");
         ImGui::Spacing();
         if (UI::Button("Log Out", ImVec2(ImGui::GetContentRegionAvail().x, 28.0f), false))
         {

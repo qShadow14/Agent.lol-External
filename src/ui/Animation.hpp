@@ -44,4 +44,13 @@ namespace UI::Anim
 
     // --- Window entrance ----------------------------------------------------
     float WindowAlpha();      // startup fade-in
+
+    // --- Scroll animation ----------------------------------------------------
+    // Smoothly eased scrolling for every scrollable window: the scroll
+    // offset (and the scrollbar thumb drawn from it) damps toward the
+    // requested position instead of jumping. Call once per frame after
+    // ImGui::NewFrame() (so input targets exist) and before the windows
+    // are begun. Honors Enabled / SpeedMultiplier and hands control back
+    // to ImGui when the animation settles or the scrollbar is dragged.
+    void UpdateScrollAnimations();
 }

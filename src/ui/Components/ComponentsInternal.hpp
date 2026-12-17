@@ -80,5 +80,17 @@ namespace UI::Internal
             rect.Min, rect.Max, WithAlpha(0xFFFFFF, hov * 0.045f), 6.0f);
     }
 
-    inline std::string KeyName(int key);
+    std::string KeyName(int key);
+    // Short key name for the inline chip ("Mouse 1" -> "M1", "Left Ctrl" -> "Ctrl").
+    std::string CompactKeyName(int key);
+
+    // --- Keybind capture ----------------------------------------------------
+    // Shared by the Keybind row and the inline chip on Toggle rows. Only one
+    // binding is captured at a time; it is keyed by the widget's ImGuiID.
+    bool IsCapturingKeybind(ImGuiID id);
+    bool IsAnyKeybindCapturing();          // any row/chip currently capturing
+    void BeginKeybindCapture(ImGuiID id);   // toggles capture on/off for id
+    void CancelKeybindCapture();
+    // Polls the active capture. Returns true when *key changed this frame.
+    bool PollKeybindCapture(ImGuiID id, int* key);
 }

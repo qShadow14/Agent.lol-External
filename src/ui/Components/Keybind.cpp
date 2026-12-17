@@ -1,5 +1,7 @@
 #include "ComponentsInternal.hpp"
 
+#include <cstdio>
+
 namespace UI
 {
     namespace Internal
@@ -16,13 +18,90 @@ namespace UI
             const char* name = ImGui::GetKeyName((ImGuiKey)key);
             return name ? name : "None";
         }
+
+        std::string CompactKeyName(int key)
+        {
+            if (key == 0)
+                return "";
+            if (key >= 1000 && key < 1005)
+            {
+                char buf[8];
+                std::snprintf(buf, sizeof(buf), "M%d", key - 1000 + 1);
+                return buf;
+            }
+            std::string name = KeyName(key);
+            // "Left Ctrl" / "Right Shift" -> "Ctrl" / "Shift".
+            if (name.rfind("Left ", 0) == 0 || name.rfind("Right ", 0) == 0)
+                name = name.substr(5);
+            if (name == "Super")
+                name = "Win";
+            return name;
+        }
+
+        namespace
+        {
+            ImGuiID g_bindingId = 0;  // currently capturing ID (0 = none)
+            int     g_bindFrame = -1; // frame binding started (ignore that frame's click)
+        }
+
+        bool IsCapturingKeybind(ImGuiID id) { return g_bindingId == id; }
+        bool IsAnyKeybindCapturing() { return g_bindingId != 0; }
+
+        void BeginKeybindCapture(ImGuiID id)
+        {
+            g_bindingId = (g_bindingId == id) ? 0 : id;
+            g_bindFrame = ImGui::GetFrameCount();
+        }
+
+        void CancelKeybindCapture() { g_bindingId = 0; }
+
+        bool PollKeybindCapture(ImGuiID id, int* key)
+        {
+            if (g_bindingId != id || ImGui::GetFrameCount() <= g_bindFrame)
+                return false;
+
+            // Escape or Backspace clears the binding while capturing.
+            if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
+            {
+                g_bindingId = 0;
+                if (*key != 0)
+                {
+                    *key = 0;
+                    return true;
+                }
+                return false;
+            }
+
+            for (int i = 0; i < 5; ++i)
+            {
+                if (ImGui::IsMouseClicked(i))
+                {
+                    *key = 1000 + i;
+                    g_bindingId = 0;
+                    return true;
+                }
+            }
+
+            for (int ki = (int)ImGuiKey_NamedKey_BEGIN; ki < (int)ImGuiKey_NamedKey_END; ++ki)
+            {
+                ImGuiKey k = (ImGuiKey)ki;
+                if (k == ImGuiKey_MouseLeft || k == ImGuiKey_MouseRight ||
+                    k == ImGuiKey_MouseMiddle || k == ImGuiMod_Ctrl ||
+                    k == ImGuiMod_Shift || k == ImGuiMod_Alt || k == ImGuiMod_Super)
+                    continue;
+                if (ImGui::IsKeyPressed(k, false))
+                {
+                    *key = (int)k;
+                    g_bindingId = 0;
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
-    namespace
-    {
-        ImGuiID g_bindingId = 0; // currently capturing ID (0 = none)
-        int     g_bindFrame = -1; // frame binding started (ignore that frame's click)
-    }
+    bool IsCapturingKeybind() { return Internal::IsAnyKeybindCapturing(); }
 
     bool Keybind(const char* label, int* key, const char* desc, bool enabled)
     {
@@ -31,11 +110,12 @@ namespace UI
         float height = Internal::RowH(30.0f);
 
         ImRect rect = Internal::BeginRow(id, height);
+
         bool hovered = enabled && ImGui::IsItemHovered();
         float hov = Anim::GetBoolProgress(id ^ 0x51AB, hovered, 14.0f);
         Internal::DrawHoverWash(rect, hov);
 
-        bool binding = (g_bindingId == id);
+        bool binding = Internal::IsCapturingKeybind(id);
 
         // Bind box on the right.
         const float boxW = 80.0f, boxH = 23.0f;
@@ -63,10 +143,7 @@ namespace UI
 
         bool changed = false;
         if (enabled && ImGui::IsItemClicked(ImGuiMouseButton_Left))
-        {
-            g_bindingId = (g_bindingId == id) ? 0 : id;
-            g_bindFrame = ImGui::GetFrameCount();
-        }
+            Internal::BeginKeybindCapture(id);
         if (enabled && hovered && ImGui::IsItemClicked(ImGuiMouseButton_Right))
         {
             if (*key != 0)
@@ -74,61 +151,18 @@ namespace UI
                 *key = 0;
                 changed = true;
             }
-            g_bindingId = 0;
+            Internal::CancelKeybindCapture();
         }
 
         // Capture poll for the active bind.
-        if (binding && enabled && ImGui::GetFrameCount() > g_bindFrame)
+        if (binding && enabled)
         {
-            if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
-            {
-                if (*key != 0)
-                {
-                    *key = 0;
-                    changed = true;
-                }
-                g_bindingId = 0;
-            }
-            else
-            {
-                for (int i = 0; i < 5; ++i)
-                {
-                    if (ImGui::IsMouseClicked(i))
-                    {
-                        // The click that started binding was on this row; the
-                        // next-frame click after entering bind mode is real.
-                        // ImGui reports it in the same frame the row was
-                        // clicked, but g_bindingId was set after the check
-                        // above in that frame's ordering, so no false bind.
-                        *key = 1000 + i;
-                        changed = true;
-                        g_bindingId = 0;
-                        break;
-                    }
-                }
-                if (g_bindingId == id)
-                {
-                    for (int ki = (int)ImGuiKey_NamedKey_BEGIN; ki < (int)ImGuiKey_NamedKey_END; ++ki)
-                    {
-                        ImGuiKey k = (ImGuiKey)ki;
-                        if (k == ImGuiKey_MouseLeft || k == ImGuiKey_MouseRight ||
-                            k == ImGuiKey_MouseMiddle || k == ImGuiMod_Ctrl ||
-                            k == ImGuiMod_Shift || k == ImGuiMod_Alt || k == ImGuiMod_Super)
-                            continue;
-                        if (ImGui::IsKeyPressed(k, false))
-                        {
-                            *key = (int)k;
-                            changed = true;
-                            g_bindingId = 0;
-                            break;
-                        }
-                    }
-                }
-            }
+            if (Internal::PollKeybindCapture(id, key))
+                changed = true;
         }
         else if (binding && !enabled)
         {
-            g_bindingId = 0;
+            Internal::CancelKeybindCapture();
         }
 
         if (desc && *desc)

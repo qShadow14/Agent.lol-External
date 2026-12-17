@@ -8,25 +8,25 @@ void RenderMiscTab(AppConfig& cfg)
 
     if (UI::BeginSection("Interaction", "Looting and pickups"))
     {
-        UI::Toggle("Auto Loot", &cfg.autoLoot, "Collect nearby loot automatically");
-        UI::Toggle("Instant Loot", &cfg.instantLoot, "Skip the looting animation", cfg.autoLoot);
+        UI::Toggle("Auto Loot", &cfg.autoLoot, &cfg.hotkeys[Bind::AutoLoot], "Collect nearby loot automatically");
+        UI::Toggle("Instant Loot", &cfg.instantLoot, &cfg.hotkeys[Bind::InstantLoot], "Skip the looting animation", cfg.autoLoot);
         UI::Keybind("Loot Key", &cfg.lootKey, "Hold to loot while held", cfg.autoLoot);
-        UI::Toggle("Auto Pickup", &cfg.autoPickup, "Pick up preferred weapons on walk-over");
+        UI::Toggle("Auto Pickup", &cfg.autoPickup, &cfg.hotkeys[Bind::AutoPickup], "Pick up preferred weapons on walk-over");
         UI::Dropdown("Pickup Priority", &cfg.pickupPriority, { "First Found", "Highest Rarity", "Best Fit" }, "Which weapon wins on walk-over", cfg.autoPickup);
     }
     UI::EndSection();
 
     if (UI::BeginSection("Automation", "Hands-off helpers"))
     {
-        UI::Toggle("Auto Heal", &cfg.autoHeal, "Use healing items below the threshold");
+        UI::Toggle("Auto Heal", &cfg.autoHeal, &cfg.hotkeys[Bind::AutoHeal], "Use healing items below the threshold");
         UI::Slider("Heal Threshold", &cfg.healThreshold, 5.0f, 95.0f, "%.0f%%", "Heal when health drops below this", cfg.autoHeal);
         UI::Keybind("Heal Key", &cfg.healKey, "Key used to trigger healing", cfg.autoHeal);
-        UI::Toggle("Auto Reload", &cfg.autoReload, "Reload automatically when empty");
+        UI::Toggle("Auto Reload", &cfg.autoReload, &cfg.hotkeys[Bind::AutoReload], "Reload automatically when empty");
         UI::Keybind("Reload Key", &cfg.reloadKey, "Hold to reload", cfg.autoReload);
-        UI::Toggle("Auto Sprint", &cfg.autoSprint, "Sprint whenever moving forward");
-        UI::Toggle("Anti-AFK", &cfg.antiAfk, "Prevent the idle kick");
+        UI::Toggle("Auto Sprint", &cfg.autoSprint, &cfg.hotkeys[Bind::AutoSprint], "Sprint whenever moving forward");
+        UI::Toggle("Anti-AFK", &cfg.antiAfk, &cfg.hotkeys[Bind::AntiAfk], "Prevent the idle kick");
         UI::Slider("AFK Interval", &cfg.afkInterval, 15.0f, 300.0f, "%.0f s", "How often to nudge activity", cfg.antiAfk);
-        UI::Toggle("Auto Respawn", &cfg.autoRespawn, "Respawn immediately after death");
+        UI::Toggle("Auto Respawn", &cfg.autoRespawn, &cfg.hotkeys[Bind::AutoRespawn], "Respawn immediately after death");
     }
     UI::EndSection();
 
@@ -34,10 +34,10 @@ void RenderMiscTab(AppConfig& cfg)
 
     if (UI::BeginSection("General", "Application utilities"))
     {
-        UI::Toggle("Streamer Mode", &cfg.streamerMode,
+        UI::Toggle("Streamer Mode", &cfg.streamerMode, &cfg.hotkeys[Bind::StreamerMode],
                    "Hide account name and personal details — ideal for recording or streaming");
-        UI::Toggle("Debug Overlay", &cfg.debugOverlay, "Show internal diagnostics overlay");
-        UI::Toggle("Developer Console", &cfg.developerConsole, "Show the debug console output");
+        UI::Toggle("Debug Overlay", &cfg.debugOverlay, &cfg.hotkeys[Bind::DebugOverlay], "Show internal diagnostics overlay");
+        UI::Toggle("Developer Console", &cfg.developerConsole, &cfg.hotkeys[Bind::DeveloperConsole], "Show the debug console output");
 
         UI::Separator();
         float btnW = ImGui::GetContentRegionAvail().x;

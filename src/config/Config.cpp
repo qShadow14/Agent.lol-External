@@ -92,6 +92,11 @@ namespace
         I("reloadKey", &c.reloadKey);
         B("autoSprint", &c.autoSprint);      B("developerConsole", &c.developerConsole);
 
+        // One persisted entry per bindable row ("hotkey.<id>"), so a new
+        // bindable row only needs an entry in Bindings.hpp.
+        for (int i = 0; i < Bind::Count; ++i)
+            I(Bind::FieldName((Bind::Slot)i), &c.hotkeys[i]);
+
         I("currentTab", &c.currentTab);      I("themeVariant", &c.themeVariant);
         B("animationsEnabled", &c.animationsEnabled); F("uiAnimationSpeed", &c.uiAnimationSpeed);
         B("compactMode", &c.compactMode);    B("tooltipsEnabled", &c.tooltipsEnabled);
@@ -132,8 +137,19 @@ namespace
     }
 } // namespace
 
-std::string ConfigManager::SanitizeName(const std::string& raw)
+bool* FeatureForSlot(AppConfig& c, Bind::Slot slot)
 {
+    switch (slot)
+    {
+#define AGENTLOL_BIND_FEATURE(slotName, id, label, member) case Bind::slotName: return &c.member;
+        AGENTLOL_BINDS(AGENTLOL_BIND_FEATURE)
+#undef AGENTLOL_BIND_FEATURE
+    default:
+        return nullptr;
+    }
+}
+
+std::string ConfigManager::SanitizeName(const std::string& raw){
     std::string s = Trim(raw);
     std::string out;
     for (char ch : s)

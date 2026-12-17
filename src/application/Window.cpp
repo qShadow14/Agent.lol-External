@@ -261,6 +261,20 @@ void Window::SetAlwaysOnTop(bool on)
 
 LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    // ImGui's default wheel step is 5 text lines per notch, which scrolls far
+    // too fast in this compact window. Feed a dampened wheel delta ourselves
+    // instead of letting the backend translate the raw message.
+    if ((msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL) && ImGui::GetCurrentContext())
+    {
+        constexpr float kWheelSensitivity = 0.4f;
+        float delta = (float)GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA * kWheelSensitivity;
+        if (msg == WM_MOUSEWHEEL)
+            ImGui::GetIO().AddMouseWheelEvent(0.0f, delta);
+        else
+            ImGui::GetIO().AddMouseWheelEvent(-delta, 0.0f);
+        return 0;
+    }
+
     if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam))
         return true;
 

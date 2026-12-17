@@ -123,6 +123,10 @@ void Renderer::SyncPreferences()
 
 void Renderer::Render()
 {
+    // Eased scroll animation: damp each scrollable window's scroll target
+    // through the shared animation engine before windows lay out.
+    UI::Anim::UpdateScrollAnimations();
+
     WindowChrome::ResetDragRects();
     SyncPreferences();
 

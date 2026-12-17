@@ -28,15 +28,6 @@ namespace UI::Preview
         HWND s_main = nullptr;
         bool s_visible = false;
 
-        // Open/close animation state for the preview window.
-        // kAnimNone: no animation running.
-        // kAnimOpen: animating the window opening up (grows 0 -> full).
-        // kAnimClose: animating the window closing up (shrinks full -> 0).
-        enum AnimState { kAnimNone = 0, kAnimOpen = 1, kAnimClose = 2 };
-        int    s_anim = kAnimNone;
-        int    s_animStart = 0;
-        constexpr int kAnimMs = 250;
-
         constexpr int kWidth = 230;
         constexpr int kGap = 10;
 
@@ -96,13 +87,6 @@ namespace UI::Preview
             GetWindowRect(s_main, &mr);
             SetWindowPos(s_hwnd, s_main, mr.right + kGap, mr.top, kWidth,
                          mr.bottom - mr.top, SWP_NOACTIVATE);
-        }
-
-        // Smoothstep (ease in-out) for the open/close animation progress.
-        float SmoothStep(float t)
-        {
-            t = std::clamp(t, 0.0f, 1.0f);
-            return t * t * (3.0f - 2.0f * t);
         }
 
         LRESULT CALLBACK MainSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -1001,79 +985,29 @@ namespace UI::Preview
             s_pendingPoint = -1;
         }
 
-        // Track the requested visibility. Turning the preview on starts an
-        // "open" animation; turning it off starts a "close" animation.
         if (visible != s_visible)
         {
             s_visible = visible;
-            if (visible)
-            {
-                s_anim = kAnimOpen;
-                s_animStart = GetTickCount();
-            }
-            else
-            {
-                s_anim = kAnimClose;
-            }
+            ShowWindow(s_hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
         }
-
-        // Advance the open/close animation (frame-rate independent, keyed
-        // to wall-clock time so it looks smooth at any frame rate).
-        bool  animating = false;
-        float animT = 1.0f; // settled = 1
-        if (s_anim == kAnimOpen || s_anim == kAnimClose)
-        {
-            DWORD now = GetTickCount();
-            float elapsed = (now >= (DWORD)s_animStart) ? (float)(now - s_animStart) : 0.0f;
-            float k = (elapsed >= (float)kAnimMs) ? 1.0f : elapsed / (float)kAnimMs;
-            if (k < 0.0f) k = 0.0f;
-            if (k > 1.0f) k = 1.0f;
-            float t = SmoothStep(k);
-            animT = (s_anim == kAnimOpen) ? t : 1.0f - t;
-            animating = true;
-            if (t >= 1.0f)
-            {
-                bool wasClose = (s_anim == kAnimClose);
-                s_anim = kAnimNone;
-                if (wasClose)
-                    ShowWindow(s_hwnd, SW_HIDE);
-            }
-        }
-
-        // Nothing to draw when hidden and not animating.
-        if (!visible && !animating)
-        {
-            ShowWindow(s_hwnd, SW_HIDE);
+        if (!visible)
             return;
-        }
 
         s_cfg = cfg;
 
-        // Target rect: glued to the main window (same top-left as before).
+        // Stay glued to the right edge of the main window, same height.
+        // (Movement is normally handled synchronously by MainSubclassProc;
+        // this catches anything else, e.g. a manual reposition.)
         RECT mr;
         GetWindowRect(s_main, &mr);
-        const int tx = mr.right + kGap;
-        const int ty = mr.top;
-        const int tw = kWidth;
-        const int th = mr.bottom - mr.top;
-
-        int x = tx, y = ty, w = tw, h = th;
-        if (animating)
-        {
-            // Open: the window opens up - it grows from nothing (0 -> full).
-            // Close: the window closes up - it shrinks back to nothing.
-            // x/y stay anchored at the target rect.
-            w = (int)(tw * animT);
-            h = (int)(th * animT);
-        }
-
-        // The window only becomes visible once it has a size, so the open
-        // animation reveals it as it grows.
-        if ((int)w > 0 && (int)h > 0 && !IsWindowVisible(s_hwnd))
-            ShowWindow(s_hwnd, SW_SHOWNOACTIVATE);
-
-        // Position/resize the window (animated, or aligned to the main window).
-        SetWindowPos(s_hwnd, s_main, x, y, w, h, SWP_NOACTIVATE);
+        const int x = mr.right + kGap;
+        const int y = mr.top;
+        const int w = kWidth;
+        const int h = mr.bottom - mr.top;
+        RECT pr;
+        GetWindowRect(s_hwnd, &pr);
+        if (pr.left != x || pr.top != y || pr.right != x + w || pr.bottom != y + h)
+            SetWindowPos(s_hwnd, s_main, x, y, w, h, SWP_NOACTIVATE);
 
         InvalidateRect(s_hwnd, nullptr, FALSE);
         UpdateWindow(s_hwnd);
