@@ -1,0 +1,5 @@
+#include "resource.h"
+
+// Application icon shown in Explorer, the taskbar and Alt+Tab.
+// Generated from assets/logo-64.svg by resources/make_icon.py.
+IDI_APP_ICON ICON "app.ico"

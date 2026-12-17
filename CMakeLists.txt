@@ -66,9 +66,15 @@ set(SOURCES
     src/backend/BackendInterface.cpp
 )
 
+# Embed the application icon (generated from assets/logo-64.svg).
+if(WIN32)
+    enable_language(RC)
+    list(APPEND SOURCES resources/app.rc)
+endif()
+
 add_executable(agent-lol-external WIN32 ${SOURCES})
 target_compile_options(agent-lol-external PRIVATE /utf-8)
-target_include_directories(agent-lol-external PRIVATE src ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+target_include_directories(agent-lol-external PRIVATE src resources ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 target_link_libraries(agent-lol-external PRIVATE imgui)
 target_compile_definitions(agent-lol-external PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 

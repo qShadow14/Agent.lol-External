@@ -154,7 +154,7 @@ void RenderPlayerTab(AppConfig& cfg)
             const MockPlayer& pl = kPlayers[idx];
             bool selected = (idx == g_selected);
             ImVec2 rowPos = ImGui::GetCursorScreenPos();
-            float rowH = 46.0f;
+            float rowH = 34.0f;
             ImRect row(rowPos, rowPos + ImVec2(availW, rowH));
             ImGui::InvisibleButton((std::string("##pl") + pl.name).c_str(), row.GetSize());
             bool hov = ImGui::IsItemHovered();
@@ -171,39 +171,10 @@ void RenderPlayerTab(AppConfig& cfg)
                                   ImVec2(row.Min.x + 3.0f, row.Max.y - 8.0f),
                                   ImGui::ColorConvertFloat4ToU32(ImVec4(1, 1, 1, selA)), 1.0f);
 
-            // Avatar: rounded square with the first letter.
-            ImRect av(row.Min + ImVec2(10.0f, 9.0f), row.Min + ImVec2(38.0f, 37.0f));
-            dl->AddRectFilled(av.Min, av.Max, p.elevatedBg, 6.0f);
-            dl->AddRect(av.Min, av.Max, p.border, 6.0f);
-            char initial[2] = { (char)std::toupper((unsigned char)pl.name[0]), 0 };
-            ImVec2 is = ImGui::CalcTextSize(initial);
-            dl->AddText(av.Min + (av.GetSize() - is) * 0.5f, p.text, initial);
-
-            // Name + team/weapon line.
+            // Name only - no avatar or stat icons in the roster.
             ImFont* semi = UI::Theme::FontSemibold ? UI::Theme::FontSemibold : ImGui::GetFont();
-            ImFont* small = UI::Theme::FontSmall ? UI::Theme::FontSmall : ImGui::GetFont();
-            dl->AddText(semi, semi->FontSize, row.Min + ImVec2(48.0f, 6.0f), p.text, pl.name);
-            char sub[64];
-            std::snprintf(sub, sizeof(sub), "%s  ·  %s", pl.team, pl.weapon);
-            dl->AddText(small, small->FontSize, row.Min + ImVec2(48.0f, 26.0f), p.textSecondary, sub);
-
-            // Distance (right) + health bar under it.
-            char dist[32];
-            std::snprintf(dist, sizeof(dist), "%.1f m", pl.distance);
-            ImVec2 ds = ImGui::CalcTextSize(dist);
-            dl->AddText(ImVec2(row.Max.x - 12.0f - ds.x, row.Min.y + 6.0f), p.textSecondary, dist);
-
-            float barW = 70.0f;
-            float t = std::clamp(pl.health / 100.0f, 0.0f, 1.0f);
-            ImVec2 barPos(row.Max.x - 12.0f - barW, row.Min.y + 28.0f);
-            dl->AddRectFilled(barPos, barPos + ImVec2(barW, 5.0f), 0xFF262626, 2.5f);
-            if (t > 0.0f)
-                dl->AddRectFilled(barPos, barPos + ImVec2(barW * t, 5.0f),
-                                  ImGui::ColorConvertFloat4ToU32(ImVec4(1, 1, 1, 0.85f)), 2.5f);
-            char hp[16];
-            std::snprintf(hp, sizeof(hp), "%.0f", pl.health);
-            ImVec2 hs = ImGui::CalcTextSize(hp);
-            dl->AddText(ImVec2(barPos.x - 8.0f - hs.x, row.Min.y + 24.0f), p.textDisabled, hp);
+            dl->AddText(semi, semi->FontSize, row.Min + ImVec2(14.0f, (rowH - semi->FontSize) * 0.5f),
+                        p.text, pl.name);
 
             if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
                 g_selected = idx;
@@ -224,18 +195,12 @@ void RenderPlayerTab(AppConfig& cfg)
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 pos = ImGui::GetCursorScreenPos();
 
-        // Big avatar + name + team.
-        ImRect av(pos, pos + ImVec2(42.0f, 42.0f));
-        dl->AddRectFilled(av.Min, av.Max, p.elevatedBg, 8.0f);
-        dl->AddRect(av.Min, av.Max, p.border, 8.0f);
-        char initial[2] = { (char)std::toupper((unsigned char)pl.name[0]), 0 };
-        ImVec2 is = ImGui::CalcTextSize(initial);
-        dl->AddText(av.Min + (av.GetSize() - is) * 0.5f, p.text, initial);
-
+        // Name + team pill - no avatar icon.
         ImFont* title = UI::Theme::FontTitle ? UI::Theme::FontTitle : ImGui::GetFont();
-        dl->AddText(title, title->FontSize, pos + ImVec2(52.0f, 2.0f), p.text, pl.name);
-        TeamPill(pl.team, pos + ImVec2(52.0f + ImGui::CalcTextSize(pl.name).x * 1.35f + 10.0f, 8.0f));
-        ImGui::Dummy(ImVec2(0, 46.0f));
+        dl->AddText(title, title->FontSize, pos, p.text, pl.name);
+        float nameW = title->CalcTextSizeA(title->FontSize, FLT_MAX, 0.0f, pl.name).x;
+        TeamPill(pl.team, pos + ImVec2(nameW + 10.0f, 6.0f));
+        ImGui::Dummy(ImVec2(0, title->FontSize + 6.0f));
 
         ImGui::Spacing();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textSecondary), "Health");

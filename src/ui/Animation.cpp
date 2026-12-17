@@ -17,7 +17,7 @@ namespace UI::Anim
         float g_windowElapsed = 0.0f;  // seconds since startup
         constexpr float kTabDuration = 0.30f;
         constexpr float kWindowDuration = 0.38f;
-        constexpr float kScrollSpeed = 14.0f;
+        constexpr float kScrollSpeed = 18.0f;
 
         // Per-window scroll animation state (see UpdateScrollAnimations).
         struct ScrollAnim
@@ -177,11 +177,6 @@ namespace UI::Anim
 
             if (requested < FLT_MAX)
             {
-                if (!s)
-                {
-                    s = &g_scrolls.emplace(w->ID, ScrollAnim{}).first->second;
-                    SetFloat(w->ID, w->Scroll.y); // start from where the window is
-                }
                 // Convert the request to an actual scroll position: ImGui
                 // offsets the target by the centering ratio when scrolling
                 // an item into view.
@@ -192,7 +187,21 @@ namespace UI::Anim
                     const float decoration = w->DecoOuterSizeY1 + w->DecoInnerSizeY1 + w->DecoOuterSizeY2;
                     desired -= centerRatio * (w->SizeFull.y - decoration);
                 }
-                s->target = desired;
+                if (!s)
+                {
+                    s = &g_scrolls.emplace(w->ID, ScrollAnim{}).first->second;
+                    SetFloat(w->ID, w->Scroll.y); // start from where the window is
+                    s->target = desired;
+                }
+                else
+                {
+                    // Accumulate the delta instead of replacing the target:
+                    // ImGui computes each wheel request from the current
+                    // (lagging) scroll position, so replacing would make
+                    // fast wheeling feel heavy - each request would only be
+                    // one wheel step ahead of the animated position.
+                    s->target += desired - w->Scroll.y;
+                }
                 s->active = true;
             }
 
@@ -220,6 +229,11 @@ namespace UI::Anim
                 g_scrolls.erase(w->ID);
                 continue;
             }
+            // Cap the travel per frame so a single frame can never jump a
+            // huge fraction of the content - the motion stays readable even
+            // when the wheel spins fast.
+            const float maxStep = std::clamp(w->InnerRect.GetHeight() * 0.08f, 16.0f, 44.0f);
+            cur = w->Scroll.y + std::clamp(cur - w->Scroll.y, -maxStep, maxStep);
             ImGui::SetScrollY(w, cur);
             s->lastWritten = cur;
         }

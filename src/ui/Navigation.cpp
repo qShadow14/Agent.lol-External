@@ -86,15 +86,13 @@ namespace UI::Navigation
             }
             case IconVisuals:
             {
-                // Eye outline + pupil.
-                ImVec2 pts[24];
-                for (int i = 0; i < 24; ++i)
-                {
-                    float a = i / 24.0f * 6.28318f;
-                    pts[i] = c + ImVec2(std::cos(a) * s, std::sin(a) * s * 0.62f);
-                }
-                dl->AddPolyline(pts, 24, col, true, th);
-                dl->AddCircleFilled(c, s * 0.28f, col, 16);
+                // Crosshair: ring, four ticks and a center dot.
+                dl->AddCircle(c, s * 0.58f, col, 24, th);
+                dl->AddCircleFilled(c, 1.4f, col, 8);
+                dl->AddLine(c + ImVec2(0.0f, -s), c + ImVec2(0.0f, -s * 0.58f), col, th);
+                dl->AddLine(c + ImVec2(0.0f, s * 0.58f), c + ImVec2(0.0f, s), col, th);
+                dl->AddLine(c + ImVec2(-s, 0.0f), c + ImVec2(-s * 0.58f, 0.0f), col, th);
+                dl->AddLine(c + ImVec2(s * 0.58f, 0.0f), c + ImVec2(s, 0.0f), col, th);
                 break;
             }
             case IconMovement:
@@ -109,28 +107,42 @@ namespace UI::Navigation
             }
             case IconMisc:
             {
-                // Four squares.
-                float g = s * 0.45f, o = s * 0.52f;
-                for (int x = -1; x <= 1; x += 2)
-                    for (int y = -1; y <= 1; y += 2)
-                    {
-                        ImVec2 mn = c + ImVec2(x * o - g * 0.5f, y * o - g * 0.5f);
-                        dl->AddRect(mn, mn + ImVec2(g, g), col, 2.0f, 0, th);
-                    }
+                // Wrench: open-end head + diagonal handle.
+                const ImVec2 head = c + ImVec2(s * 0.30f, -s * 0.30f);
+                const float r = s * 0.40f;
+                const float gap = 0.72f;              // jaw opening (radians)
+                const float gapCenter = -0.785398f;   // jaw faces up-right
+                const float start = gapCenter + gap * 0.5f;
+                const float sweep = 6.28318f - gap;
+                ImVec2 arc[17];
+                for (int i = 0; i <= 16; ++i)
+                {
+                    float a = start + sweep * (i / 16.0f);
+                    arc[i] = head + ImVec2(std::cos(a), std::sin(a)) * r;
+                }
+                dl->AddPolyline(arc, 17, col, false, th);
+                dl->AddLine(c + ImVec2(-s * 0.7f, s * 0.7f), head, col, th * 1.8f);
                 break;
             }
             case IconSettings:
             {
-                // Gear: ring + spokes.
-                dl->AddCircle(c, s * 0.62f, col, 24, th);
-                dl->AddCircle(c, s * 0.26f, col, 16, th);
+                // Gear: toothed rim with a center hole.
+                const float rim = s * 0.58f;      // radius where the teeth sit
+                const float toothOut = s * 0.95f; // outer tooth radius
                 for (int i = 0; i < 8; ++i)
                 {
-                    float a = i / 8.0f * 6.28318f;
-                    ImVec2 p1 = c + ImVec2(std::cos(a), std::sin(a)) * s * 0.62f;
-                    ImVec2 p2 = c + ImVec2(std::cos(a), std::sin(a)) * s * 0.95f;
-                    dl->AddLine(p1, p2, col, th);
+                    const float a = i / 8.0f * 6.28318f;
+                    const float halfW = 0.16f;
+                    ImVec2 tooth[4] = {
+                        c + ImVec2(std::cos(a - halfW), std::sin(a - halfW)) * rim,
+                        c + ImVec2(std::cos(a + halfW), std::sin(a + halfW)) * rim,
+                        c + ImVec2(std::cos(a + halfW * 0.8f), std::sin(a + halfW * 0.8f)) * toothOut,
+                        c + ImVec2(std::cos(a - halfW * 0.8f), std::sin(a - halfW * 0.8f)) * toothOut,
+                    };
+                    dl->AddConvexPolyFilled(tooth, 4, col);
                 }
+                dl->AddCircle(c, rim, col, 28, th);       // rim
+                dl->AddCircle(c, s * 0.22f, col, 14, th); // center hole
                 break;
             }
             case IconConfigs:

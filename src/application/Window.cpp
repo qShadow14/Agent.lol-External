@@ -2,6 +2,7 @@
 
 #include "backends/imgui_impl_dx11.h"
 #include "backends/imgui_impl_win32.h"
+#include "resource.h"
 
 #include <windowsx.h>
 #include <d3d11.h>
@@ -95,6 +96,10 @@ bool Window::Create(int width, int height, const wchar_t* title)
     wc.lpfnWndProc = &Window::WndProc;
     wc.hInstance = GetModuleHandle(nullptr);
     wc.lpszClassName = L"agentlol_external";
+    wc.hIcon = (HICON)LoadImageW(wc.hInstance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+                                0, 0, LR_DEFAULTSIZE | LR_SHARED);
+    wc.hIconSm = (HICON)LoadImageW(wc.hInstance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+                                  GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
     RegisterClassExW(&wc);
 
     // Center on screen.
