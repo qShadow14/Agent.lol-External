@@ -32,7 +32,7 @@ int32_t get_pid_by_name(const char* process_name)
 bool attach_by_pid(int32_t pid)
 {
     HANDLE hProc = OpenProcess(PROCESS_VM_READ | PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION, FALSE, pid);
-    return hProc;
+    return hProc; // testing things lol
 }
 
 std::uint64_t get_image_base_from_pid( std::int32_t pid )
