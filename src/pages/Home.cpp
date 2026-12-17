@@ -62,47 +62,53 @@ namespace
     }
 }
 
-namespace
-{
-    // Mock "connecting" state: the backend seam has no real transport yet,
-    // so an attempt just runs the loader for a moment and reports offline.
-    float g_connectEnd = -1.0f;
-    constexpr float kConnectDuration = 1.4f;
-}
-
 void RenderHomeTab(AppConfig& cfg, IBackend& backend)
 {
     const UI::Theme::Palette& p = UI::Theme::GetPalette();
     BackendStatus status = backend.GetStatus();
     UI::BeginTab("home");
 
-    float now = (float)ImGui::GetTime();
-    bool connecting = g_connectEnd > 0.0f && now < g_connectEnd;
-    if (g_connectEnd > 0.0f && !connecting)
-    {
-        g_connectEnd = -1.0f;
-        UI::PushNotification("Still offline", "No backend is attached to this build.",
-                             UI::NotificationType::Warning);
-    }
-
     if (UI::BeginSection("Roblox", "Client connection"))
     {
-        // UI-only build: no backend is attached, so the client always reads
-        // as unavailable. Wire this to IBackend::GetStatus() when it exists.
-        StatusCard("Roblox client", "Unavailable", "UI ONLY", false);
+        // Live attach state from the backend: it opens a handle to the
+        // Roblox process and reports attached / unattached below.
+        const bool attached = status.connected;
+        StatusCard("Roblox client", attached ? "Attached" : "Unattached",
+                   attached ? "ATTACHED" : "UNATTACHED", attached);
         ImGui::Spacing();
-        InfoRow("State", "Not connected", p.textSecondary);
-        InfoRow("Server", "None", p.textDisabled);
+        InfoRow("State", attached ? "Roblox client attached" : "Roblox client unattached",
+                attached ? p.text : p.textSecondary);
+        InfoRow("Server", attached ? "Connected" : "None", p.textDisabled);
         InfoRow("Region", "Hidden", p.textDisabled);
         InfoRow("Latency", "0 ms", p.textDisabled);
         ImGui::Spacing();
         UI::Separator();
         ImGui::Spacing();
-        if (UI::Button(connecting ? "Connecting..." : "Connect to Roblox",
-                       ImVec2(ImGui::GetContentRegionAvail().x, 30.0f), true) && !connecting)
-            g_connectEnd = now + kConnectDuration;
+        if (UI::Button(attached ? "Disconnect from Roblox" : "Connect to Roblox",
+                       ImVec2(ImGui::GetContentRegionAvail().x, 30.0f), true))
+        {
+            if (attached)
+            {
+                backend.Disconnect();
+                UI::PushNotification("Roblox", "Detached from Roblox.",
+                                     UI::NotificationType::Info);
+            }
+            else if (backend.Connect())
+            {
+                UI::PushNotification("Roblox", "Agent.lol External Attached",
+                                     UI::NotificationType::Success);
+            }
+            else
+            {
+                const BackendStatus st = backend.GetStatus();
+                UI::PushNotification("Roblox", st.detail.c_str(),
+                                     UI::NotificationType::Warning);
+            }
+        }
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled), "%s",
+                           status.detail.c_str());
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(p.textDisabled),
-                           "The external attaches through the backend - this build is UI only.");
+                           "Opens a handle to RobloxPlayerBeta.exe - nothing is injected.");
     }
     UI::EndSection();
 
@@ -119,11 +125,10 @@ void RenderHomeTab(AppConfig& cfg, IBackend& backend)
         ImGui::Spacing();
         if (UI::Button("Retry Connection", ImVec2(ImGui::GetContentRegionAvail().x, 30.0f), false))
         {
-            // Connects to the in-app mock service (no game connection).
-            backend.Connect();
-            UI::PushNotification(status.connected ? "Reconnected" : "Connected",
-                                 "The agent.lol service is reachable (mock).",
-                                 UI::NotificationType::Success);
+            const bool ok = backend.Connect();
+            const BackendStatus st = backend.GetStatus();
+            UI::PushNotification(ok ? "Connected" : "Not connected", st.detail.c_str(),
+                                 ok ? UI::NotificationType::Success : UI::NotificationType::Warning);
         }
     }
     UI::EndSection();

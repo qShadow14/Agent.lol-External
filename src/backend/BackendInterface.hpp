@@ -11,15 +11,16 @@
 // no backend attached, and replacing MockBackend with a real implementation
 // later only requires implementing IBackend — no page/component changes.
 //
-// NOTE: this interface intentionally exposes no game-process, injection or
-// memory functionality. It is a UI-state notification channel only.
+// NOTE: this interface exposes no injection or memory-write functionality.
+// Connect() only opens a handle to the Roblox process for reading/attach
+// status; it never injects anything.
 // ---------------------------------------------------------------------------
 
 struct BackendStatus
 {
     bool        connected = false;
     std::string label = "backend";
-    std::string detail = "Frontend only — awaiting backend";
+    std::string detail = "Not attached";
 };
 
 class IBackend
@@ -46,16 +47,17 @@ public:
 class MockBackend : public IBackend
 {
 public:
-    void Poll() override {}
+    void Poll() override;
     BackendStatus GetStatus() const override { return m_status; }
     bool OnSettingChanged(const std::string& key, const std::string& valueSummary) override;
     void setStatus(bool connected, std::string label, std::string detail);
 
-    // The mock service "accepts" connections so the UI flow is complete.
+    // Attaches to the running Roblox client (opens a read handle; does not
+    // inject anything). Reports the outcome through the status.
     bool Connect() override;
     void Disconnect() override;
 
 private:
     BackendStatus m_status;
-    HANDLE m_hProc;
+    HANDLE m_hProc = nullptr;
 };
