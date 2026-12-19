@@ -4,7 +4,11 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
+#include <limits>
+#include <locale>
 #include <sstream>
+#include <stdexcept>
 
 namespace fs = std::filesystem;
 
@@ -143,6 +147,25 @@ namespace
         size_t b = s.find_last_not_of(" \t\r\n");
         return s.substr(a, b - a + 1);
     }
+
+    std::string FormatFloat(float value)
+    {
+        std::ostringstream stream;
+        stream.imbue(std::locale::classic());
+        stream << std::setprecision(std::numeric_limits<float>::max_digits10) << value;
+        return stream.str();
+    }
+
+    float ParseFloat(const std::string& text)
+    {
+        std::istringstream stream(text);
+        stream.imbue(std::locale::classic());
+        float value = 0.0f;
+        stream >> value;
+        if (stream.fail())
+            throw std::runtime_error("invalid float");
+        return value;
+    }
 } // namespace
 
 bool* FeatureForSlot(AppConfig& c, Bind::Slot slot)
@@ -155,6 +178,51 @@ bool* FeatureForSlot(AppConfig& c, Bind::Slot slot)
     default:
         return nullptr;
     }
+}
+
+bool ConfigsEqual(const AppConfig& a, const AppConfig& b)
+{
+    AppConfig left = a;
+    AppConfig right = b;
+    const std::vector<Field> left_fields = MakeFields(left);
+    const std::vector<Field> right_fields = MakeFields(right);
+    if (left_fields.size() != right_fields.size())
+        return false;
+
+    for (size_t i = 0; i < left_fields.size(); ++i)
+    {
+        const Field& l = left_fields[i];
+        const Field& r = right_fields[i];
+        switch (l.type)
+        {
+        case FieldType::Bool:
+            if (*static_cast<bool*>(l.ptr) != *static_cast<bool*>(r.ptr))
+                return false;
+            break;
+        case FieldType::Int:
+            if (*static_cast<int*>(l.ptr) != *static_cast<int*>(r.ptr))
+                return false;
+            break;
+        case FieldType::UInt:
+            if (*static_cast<uint32_t*>(l.ptr) != *static_cast<uint32_t*>(r.ptr))
+                return false;
+            break;
+        case FieldType::Float:
+            if (*static_cast<float*>(l.ptr) != *static_cast<float*>(r.ptr))
+                return false;
+            break;
+        case FieldType::Color:
+        {
+            const float* lc = static_cast<float*>(l.ptr);
+            const float* rc = static_cast<float*>(r.ptr);
+            for (int j = 0; j < 4; ++j)
+                if (lc[j] != rc[j])
+                    return false;
+            break;
+        }
+        }
+    }
+    return true;
 }
 
 std::string ConfigManager::SanitizeName(const std::string& raw){
@@ -218,9 +286,9 @@ void ConfigManager::Initialize(const std::string& configDir)
 
 const std::string& ConfigManager::ActiveName() const
 {
-    static const std::string kEmpty;
+    static const std::string empty_name;
     if (m_active < 0 || m_active >= (int)m_configs.size())
-        return kEmpty;
+        return empty_name;
     return m_configs[m_active].name;
 }
 
@@ -285,16 +353,21 @@ bool ConfigManager::Rename(int index, const std::string& rawName)
         if (i != index && m_configs[i].name == name)
             return false;
 
-    std::string oldPath = PathFor(m_configs[index].name);
+    const std::string old_name = m_configs[index].name;
+    const std::string oldPath = PathFor(old_name);
     m_configs[index].name = name;
     if (index == m_active)
         m_configs[index].data = m_working;
-    bool ok = SaveToFile(m_configs[index]);
+    const bool ok = SaveToFile(m_configs[index]);
+    if (!ok)
+    {
+        m_configs[index].name = old_name;
+        return false;
+    }
     std::error_code ec;
     fs::remove(oldPath, ec);
-    if (ok)
-        m_configs[index].modified = FormatModified(PathFor(name));
-    return ok;
+    m_configs[index].modified = FormatModified(PathFor(name));
+    return true;
 }
 
 bool ConfigManager::Delete(int index)
@@ -333,13 +406,12 @@ bool ConfigManager::SaveToFile(const NamedConfig& cfg) const
         case FieldType::Bool:  out << (*static_cast<bool*>(f.ptr) ? 1 : 0); break;
         case FieldType::Int:   out << *static_cast<int*>(f.ptr); break;
         case FieldType::UInt:  out << *static_cast<uint32_t*>(f.ptr); break;
-        case FieldType::Float: out << *static_cast<float*>(f.ptr); break;
+        case FieldType::Float: out << FormatFloat(*static_cast<float*>(f.ptr)); break;
         case FieldType::Color:
         {
             float* c = static_cast<float*>(f.ptr);
-            char buf[96];
-            std::snprintf(buf, sizeof(buf), "%.4f,%.4f,%.4f,%.4f", c[0], c[1], c[2], c[3]);
-            out << buf;
+            out << FormatFloat(c[0]) << "," << FormatFloat(c[1]) << ","
+                << FormatFloat(c[2]) << "," << FormatFloat(c[3]);
             break;
         }
         }
@@ -388,7 +460,7 @@ bool ConfigManager::LoadFromFile(const std::string& path, NamedConfig& out) cons
                 case FieldType::Bool:  *static_cast<bool*>(f.ptr) = (v == "1" || v == "true"); break;
                 case FieldType::Int:   *static_cast<int*>(f.ptr) = std::stoi(v); break;
                 case FieldType::UInt:  *static_cast<uint32_t*>(f.ptr) = static_cast<uint32_t>(std::stoul(v)); break;
-                case FieldType::Float: *static_cast<float*>(f.ptr) = std::stof(v); break;
+                case FieldType::Float: *static_cast<float*>(f.ptr) = ParseFloat(v); break;
                 case FieldType::Color:
                 {
                     float* c = static_cast<float*>(f.ptr);
@@ -397,7 +469,7 @@ bool ConfigManager::LoadFromFile(const std::string& path, NamedConfig& out) cons
                     std::string part;
                     int i = 0;
                     while (std::getline(ss, part, ',') && i < 4)
-                        vals[i++] = std::stof(part);
+                        vals[i++] = ParseFloat(part);
                     for (int j = 0; j < 4; ++j)
                         c[j] = vals[j];
                     break;

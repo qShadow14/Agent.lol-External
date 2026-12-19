@@ -2,6 +2,7 @@
 
 #include "backends/imgui_impl_dx11.h"
 #include "backends/imgui_impl_win32.h"
+#include "backend/DebugConsole.hpp"
 #include "ui/AuthOverlay.hpp"
 #include "ui/Navigation.hpp"
 #include "ui/PreviewWindow.hpp"
@@ -28,6 +29,8 @@ namespace
 
 bool Application::Initialize()
 {
+    DebugConsole::Initialize();
+
     // Configs live next to the executable so the app is portable.
     m_configs.Initialize((std::filesystem::path(ExeDir()) / "configs").string());
 
@@ -41,6 +44,8 @@ bool Application::Initialize()
         ImGui::DestroyContext();
         return false;
     }
+
+    m_backend = std::make_unique<MockBackend>(m_configs);
 
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
@@ -56,7 +61,7 @@ bool Application::Initialize()
     UI::Theme::SetThemeVariant(m_configs.Working().themeVariant);
     UI::Theme::ApplyTheme();
 
-    m_renderer = std::make_unique<Renderer>(m_configs.Working(), m_configs, m_backend, m_window);
+    m_renderer = std::make_unique<Renderer>(m_configs.Working(), m_configs, *m_backend, m_window);
     UI::Preview::Initialize(m_window.Hwnd());
     UI::KeybindHud::Initialize(m_window.Hwnd());
     UI::NotificationHost::Initialize();
@@ -84,7 +89,7 @@ int Application::Run()
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
 
-        m_backend.Poll();
+        m_backend->Poll();
         m_renderer->Render();
 
         m_window.BeginFrame();
@@ -131,8 +136,12 @@ void Application::Shutdown()
 {
     if (m_initialized)
     {
-        // Persist current working state under the active config name.
         m_configs.SaveActive();
+        if (m_backend)
+        {
+            m_backend->Disconnect();
+            m_backend.reset();
+        }
         UI::Preview::Shutdown();
         UI::KeybindHud::Shutdown();
         UI::NotificationHost::Shutdown();
@@ -140,4 +149,5 @@ void Application::Shutdown()
         ImGui::DestroyContext();
         m_initialized = false;
     }
+    DebugConsole::Shutdown();
 }

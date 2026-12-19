@@ -22,8 +22,8 @@ namespace
         return ImGui::ColorConvertFloat4ToU32(v);
     }
 
-    constexpr float kTopbarHeight = 56.0f;
-    constexpr float kPageHeaderHeight = 50.0f;
+    constexpr float topbarHeight = 56.0f;
+    constexpr float pageHeaderHeight = 50.0f;
 
     // Minimal window control button (minimize / close) drawn with the
     // monochrome language. Returns true when clicked.
@@ -130,10 +130,9 @@ void Renderer::Render()
     WindowChrome::ResetDragRects();
     SyncPreferences();
 
-    // Backend seam: notify (mock) when persisted state changed this frame.
     {
         static AppConfig s_prev = m_cfg;
-        if (std::memcmp(&s_prev, &m_cfg, sizeof(AppConfig)) != 0)
+        if (!ConfigsEqual(s_prev, m_cfg))
         {
             m_backend.OnSettingChanged("setting", "updated");
             s_prev = m_cfg;
@@ -175,7 +174,7 @@ void Renderer::Render()
     // ======================= Top bar =======================
     // Brand (left).
     const float logoSize = 26.0f;
-    ImVec2 logoPos(14.0f, (kTopbarHeight - logoSize) * 0.5f);
+    ImVec2 logoPos(14.0f, (topbarHeight - logoSize) * 0.5f);
     float logoProg = UI::Anim::GetFloat(ImGui::GetID("tbLogo"), 1.0f, 8.0f, 0.6f);
     bool logoHovered = ImGui::IsMouseHoveringRect(logoPos, logoPos + ImVec2(logoSize, logoSize));
     float logoScale = logoProg * (logoHovered ? 1.05f : 1.0f) *
@@ -198,12 +197,12 @@ void Renderer::Render()
         ImGui::PopFont();
 
     // Centered icon navigation.
-    ImVec2 navExtent = UI::Navigation::RenderTopbarNav(m_cfg, kTopbarHeight);
+    ImVec2 navExtent = UI::Navigation::RenderTopbarNav(m_cfg, topbarHeight);
 
     // Window controls (right).
     float closeX = winSize.x - 48.0f;
     float minX = closeX - 44.0f;
-    float ctrlY = (kTopbarHeight - 32.0f) * 0.5f;
+    float ctrlY = (topbarHeight - 32.0f) * 0.5f;
     if (WindowControl("##winMin", ImVec2(minX, ctrlY), false, p))
         m_window.Minimize();
     if (WindowControl("##winClose", ImVec2(closeX, ctrlY), true, p))
@@ -211,15 +210,15 @@ void Renderer::Render()
 
     // Drag regions: the empty parts of the top bar only, never the nav strip
     // or the window controls (those must receive normal clicks).
-    WindowChrome::AddDragRect(ImRect(ImVec2(0, 0), ImVec2(navExtent.x - 10.0f, kTopbarHeight)));
-    WindowChrome::AddDragRect(ImRect(ImVec2(navExtent.y + 10.0f, 0), ImVec2(minX - 10.0f, kTopbarHeight)));
+    WindowChrome::AddDragRect(ImRect(ImVec2(0, 0), ImVec2(navExtent.x - 10.0f, topbarHeight)));
+    WindowChrome::AddDragRect(ImRect(ImVec2(navExtent.y + 10.0f, 0), ImVec2(minX - 10.0f, topbarHeight)));
 
     // Divider under the top bar.
-    dl->AddLine(ImVec2(0, kTopbarHeight + 0.5f), ImVec2(winSize.x, kTopbarHeight + 0.5f), p.border);
+    dl->AddLine(ImVec2(0, topbarHeight + 0.5f), ImVec2(winSize.x, topbarHeight + 0.5f), p.border);
 
     // ======================= Page header =======================
     const UI::Navigation::TabDef& tab = UI::Navigation::GetTab(m_cfg.currentTab);
-    float headerY = kTopbarHeight;
+    float headerY = topbarHeight;
     ImFont* titleFont = UI::Theme::FontTitle ? UI::Theme::FontTitle : ImGui::GetFont();
     ImGui::PushFont(titleFont);
     dl->AddText(ImVec2(14.0f, headerY + 7.0f), p.text, tab.label);
@@ -241,22 +240,29 @@ void Renderer::Render()
     }
 
     // ======================= Page body =======================
-    ImGui::SetCursorPos(ImVec2(14.0f, headerY + kPageHeaderHeight + 4.0f));
+    ImGui::SetCursorPos(ImVec2(14.0f, headerY + pageHeaderHeight + 4.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8, 10));
     ImGui::BeginChild("##pageBody", ImVec2(winSize.x - 28.0f, 0),
                       ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
-    switch (m_cfg.currentTab)
-    {
-    case 0: RenderHomeTab(m_cfg, m_backend); break;
-    case 1: RenderCombatTab(m_cfg); break;
-    case 2: RenderVisualsTab(m_cfg); break;
-    case 3: RenderMovementTab(m_cfg); break;
-    case 4: RenderPlayerTab(m_cfg); break;
-    case 5: RenderMiscTab(m_cfg); break;
-    case 6: RenderSettingsTab(m_cfg); break;
-    case 7: RenderConfigurationsTab(m_cfg, m_configs); break;
-    default: RenderHomeTab(m_cfg, m_backend); break;
-    }
+    const int tab_index = m_cfg.currentTab;
+    if (tab_index == UI::Navigation::FindTab("home"))
+        RenderHomeTab(m_cfg, m_backend);
+    else if (tab_index == UI::Navigation::FindTab("combat"))
+        RenderCombatTab(m_cfg);
+    else if (tab_index == UI::Navigation::FindTab("visuals"))
+        RenderVisualsTab(m_cfg);
+    else if (tab_index == UI::Navigation::FindTab("movement"))
+        RenderMovementTab(m_cfg);
+    else if (tab_index == UI::Navigation::FindTab("player"))
+        RenderPlayerTab(m_cfg);
+    else if (tab_index == UI::Navigation::FindTab("misc"))
+        RenderMiscTab(m_cfg);
+    else if (tab_index == UI::Navigation::FindTab("settings"))
+        RenderSettingsTab(m_cfg);
+    else if (tab_index == UI::Navigation::FindTab("configs"))
+        RenderConfigurationsTab(m_cfg, m_configs);
+    else
+        RenderHomeTab(m_cfg, m_backend);
     ImGui::EndChild();
     ImGui::PopStyleVar(1);
 

@@ -26,8 +26,6 @@ namespace
     int      g_nearbyKey = 0; // page-local hotkey for the filter above
     int      g_sort = 0;     // Distance / Name / Health
 
-    ImU32 FixAlpha(ImU32 c) { return (c >> 24) == 0 ? (c | 0xFF000000u) : c; }
-
     bool ContainsFold(const char* haystack, const char* needle)
     {
         if (!needle || !*needle)

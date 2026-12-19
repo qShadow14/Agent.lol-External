@@ -19,7 +19,7 @@ public:
 private:
     Window         m_window;
     ConfigManager  m_configs;
-    MockBackend    m_backend;
+    std::unique_ptr<MockBackend> m_backend;
     std::unique_ptr<Renderer> m_renderer;
     bool m_initialized = false;
 };

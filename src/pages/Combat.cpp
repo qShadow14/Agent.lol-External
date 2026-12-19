@@ -20,7 +20,7 @@ void RenderCombatTab(AppConfig& cfg)
                             "Left Leg", "Right Leg", "Left Foot", "Right Foot" },
                           "Body parts the aim snaps to (also clickable in the Preview)", cfg.aimAssist);
         UI::Dropdown("Aim Curve", &cfg.aimType, { "Linear", "Exponential", "Smooth" }, "Movement curve used while tracking", cfg.aimAssist);
-        UI::Keybind("Aim Key", &cfg.aimKey, "Hold to activate aim assist", cfg.aimAssist);
+        UI::Keybind("Aim Key", &cfg.aimKey, "Press to toggle aim assist on or off", cfg.aimAssist);
         UI::Toggle("Visible Check", &cfg.aimVisibleCheck, &cfg.hotkeys[Bind::AimVisible], "Only target players you can see", cfg.aimAssist);
         UI::Toggle("Team Check", &cfg.aimTeamCheck, &cfg.hotkeys[Bind::AimTeam], "Ignore teammates while aiming", cfg.aimAssist);
     }

@@ -178,6 +178,7 @@ struct NamedConfig
 // AppConfig field a hotkey slot toggles (see Bindings.hpp). Never null for a
 // valid slot.
 bool* FeatureForSlot(AppConfig& cfg, Bind::Slot slot);
+bool ConfigsEqual(const AppConfig& a, const AppConfig& b);
 
 class ConfigManager
 {

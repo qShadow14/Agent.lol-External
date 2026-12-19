@@ -4,15 +4,18 @@ Premium, compact (700×500, min 650×450) black-and-white desktop UI built with
 C++17, Dear ImGui (Win32 + DirectX 11) and CMake. The executable is
 `agent-lol-external.exe`.
 
-This is a **frontend-only** project: all settings are mock state with
-placeholder callbacks. The UI stays fully functional with no backend attached.
+The UI is separate from an attachable backend layer. The backend opens a
+handle to `RobloxPlayerBeta.exe`, reads game memory through direct syscalls
+with ntdll fallbacks, lists players in the roster, and runs aim assist when
+its key is held. Nothing is injected into the Roblox process; input is moved
+with `SendInput`.
 
 ## Build
 
 Requires Windows 10/11, Visual Studio 2022/2026 (MSVC) and CMake 3.20+.
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64   # or "Visual Studio 18 2026"
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 .\build\Release\agent-lol-external.exe
 ```
@@ -29,11 +32,13 @@ stored in a `configs/` folder beside the exe.
 | `src/ui/Theme.*` | Single source of truth for the monochrome palette, metrics and fonts |
 | `src/ui/Animation.*` | Centralized damping/easing engine used by every widget |
 | `src/ui/Components/` | Reusable primitives: `Toggle`, `Slider`, `Dropdown`, `MultiDropdown`, `Keybind`, `ColorPicker`, `Button`, sections/tabs, notifications, tooltips |
-| `src/ui/Navigation.*` | Sidebar: brand mark, animated selection indicator, Lucide tab icons, privacy-aware account footer |
-| `src/ui/Renderer.*` | Frame shell: sidebar + header + content dispatch, preference sync |
+| `src/ui/Navigation.*` | Top navigation bar: brand mark, animated selection indicator, Lucide tab icons |
+| `src/ui/Renderer.*` | Frame shell: header + content dispatch, preference sync, setting-change notifications |
 | `src/pages/` | One render function per tab (`RenderCombatTab`, …) composed only from components |
 | `src/config/` | `AppConfig` settings model + `ConfigManager` (create/rename/delete/switch, `configs/*.cfg` persistence) |
-| `src/backend/` | `IBackend` seam with a mock implementation — swap in a real backend without touching pages/components |
+| `src/backend/` | `IBackend` seam with `MockBackend`: Roblox attach, player roster, aimbot, mouse input |
+| `src/backend/cheats/` | `sdk` object-graph wrappers, view-matrix projection, target selection and aim logic |
+| `src/backend/memory/` | Process discovery, syscall numbers resolved at runtime, direct syscall stubs with ntdll fallback |
 
 Brand logos are rendered from the original SVG path data (`src/ui/Logo.*`),
 preserving the supplied artwork and proportions — no redrawn substitutes.
@@ -51,3 +56,6 @@ UI::Dropdown("Example selection", &cfg.selection, { "Low", "Medium", "High" });
 
 Every component supports descriptions (tooltips), disabled state, hover and
 press animations through the shared animation engine.
+
+Bindable rows are declared in `src/config/Bindings.hpp`; each entry creates
+the hotkey slot, its persisted `hotkey.<id>` field and the overlay label.
