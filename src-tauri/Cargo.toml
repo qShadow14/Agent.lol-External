@@ -1,0 +1,17 @@
+[package]
+name = "agent-lol"
+version = "1.0.4"
+description = "Agent.lol External — small smooth black & white Windows UI (Tauri shell, UI only)"
+authors = ["Agent.lol"]
+edition = "2021"
+
+# Tauri v2 expects a lib target with these crate types on Windows.
+[lib]
+name = "agent_lol_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
