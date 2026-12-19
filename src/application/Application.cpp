@@ -45,7 +45,7 @@ bool Application::Initialize()
         return false;
     }
 
-    m_backend = std::make_unique<MockBackend>(m_configs);
+    m_backend = std::make_unique<Backend>(m_configs);
 
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;

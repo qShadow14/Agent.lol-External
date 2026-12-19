@@ -31,10 +31,10 @@ public:
     virtual void Disconnect() {}
 };
 
-class MockBackend : public IBackend
+class Backend : public IBackend
 {
 public:
-    explicit MockBackend(ConfigManager& configs);
+    explicit Backend(ConfigManager& configs);
     void Poll() override;
     BackendStatus GetStatus() const override { return m_status; }
     bool OnSettingChanged(const std::string& key, const std::string& valueSummary) override;

@@ -8,7 +8,7 @@
 #include <memory>
 
 // Owns the application lifetime: window, ImGui context pieces (via Window),
-// config manager and (mock) backend.
+// config manager and backend.
 class Application
 {
 public:
@@ -19,7 +19,7 @@ public:
 private:
     Window         m_window;
     ConfigManager  m_configs;
-    std::unique_ptr<MockBackend> m_backend;
+    std::unique_ptr<Backend> m_backend;
     std::unique_ptr<Renderer> m_renderer;
     bool m_initialized = false;
 };

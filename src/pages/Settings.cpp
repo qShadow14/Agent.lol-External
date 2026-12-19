@@ -31,7 +31,7 @@ void RenderSettingsTab(AppConfig& cfg)
                      "Screen corner toasts slide in from", cfg.notificationsEnabled);
         UI::Toggle("Keybind Overlay", &cfg.keybindHud, &cfg.hotkeys[Bind::KeybindOverlay], "Floating list of your keybinds next to the menu");
         UI::Dropdown("Language", &cfg.language, { "English", "Deutsch", "Français", "Español" },
-                     "Interface language (mock)");
+                     "Interface language");
     }
     UI::EndSection();
 

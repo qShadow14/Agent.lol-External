@@ -150,11 +150,12 @@ namespace UI::Preview
         {
             HPEN pen = CreatePen(PS_SOLID, thick, c);
             HGDIOBJ op = SelectObject(dc, pen);
-            HGDIOBJ ob = SelectObject(dc, filled ? (HGDIOBJ)CreateSolidBrush(c) : GetStockObject(NULL_BRUSH));
+            HBRUSH brush = filled ? CreateSolidBrush(c) : nullptr;
+            HGDIOBJ ob = SelectObject(dc, brush ? (HGDIOBJ)brush : GetStockObject(NULL_BRUSH));
             Ellipse(dc, cx - r, cy - r, cx + r, cy + r);
-            if (filled)
-                DeleteObject(ob);
-            SelectObject(dc, ob);
+            SelectObject(dc, ob); // deselect before deleting, or the delete fails
+            if (brush)
+                DeleteObject(brush);
             SelectObject(dc, op);
             DeleteObject(pen);
         }

@@ -36,7 +36,7 @@ stored in a `configs/` folder beside the exe.
 | `src/ui/Renderer.*` | Frame shell: header + content dispatch, preference sync, setting-change notifications |
 | `src/pages/` | One render function per tab (`RenderCombatTab`, …) composed only from components |
 | `src/config/` | `AppConfig` settings model + `ConfigManager` (create/rename/delete/switch, `configs/*.cfg` persistence) |
-| `src/backend/` | `IBackend` seam with `MockBackend`: Roblox attach, player roster, aimbot, mouse input |
+| `src/backend/` | `IBackend` seam with the native `Backend`: Roblox attach, player roster, aimbot, mouse input |
 | `src/backend/cheats/` | `sdk` object-graph wrappers, view-matrix projection, target selection and aim logic |
 | `src/backend/memory/` | Process discovery, syscall numbers resolved at runtime, direct syscall stubs with ntdll fallback |
 

@@ -17,7 +17,7 @@ namespace
     // The roster itself lives in PlayerRoster (filled by the backend);
     // this page only renders it.
 
-    // Page-local UI state (mock filters - not persisted).
+    // Page-local UI state (filters - not persisted).
     char     g_search[64] = "";
     int      g_selected = 0;
     float    g_maxDistance = 250.0f;
@@ -223,7 +223,7 @@ void RenderPlayerTab(AppConfig& cfg)
             infoRow("Weapon", pl.weapon.c_str());
             infoRow("Distance", dist);
             infoRow("Ping", ping);
-            infoRow("Position", "Vector3 (mock)");
+            infoRow("Position", "Vector3");
 
             ImGui::Spacing();
             float bw = (ImGui::GetContentRegionAvail().x - 8.0f) * 0.5f;

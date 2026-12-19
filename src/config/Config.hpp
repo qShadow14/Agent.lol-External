@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 // Frontend configuration model.
 //
-// AppConfig holds every mock setting the UI exposes, grouped by page.
+// AppConfig holds every setting the UI exposes, grouped by page.
 // ConfigManager owns multiple named snapshots of AppConfig, persists them to
 // configs/*.cfg (plain key=value lines) and keeps a separate working copy so
 // switching configs discards unsaved edits — the same mental model as other

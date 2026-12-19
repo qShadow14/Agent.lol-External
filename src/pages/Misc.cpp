@@ -64,7 +64,7 @@ void RenderMiscTab(AppConfig& cfg)
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(UI::Theme::GetPalette().textSecondary),
                            "Version            v1.0.0");
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(UI::Theme::GetPalette().textSecondary),
-                           "Backend            Mock (frontend only)");
+                           "Backend            agent.lol service");
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(UI::Theme::GetPalette().textSecondary),
                            "Renderer           DirectX 11");
         ImGui::Spacing();

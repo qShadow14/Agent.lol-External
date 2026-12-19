@@ -28,7 +28,7 @@ namespace UI::Auth
         char     s_pendingUser[64] = "";
         bool     s_pendingSignup = false;
 
-        // Mock handshake: any auth attempt "loads" for a moment while the
+        // Handshake: any auth attempt "loads" for a moment while the
         // skeleton placeholder is shown, then signs in.
         bool  s_authenticating = false;
         float s_authEnd = -1.0f;
@@ -64,7 +64,7 @@ namespace UI::Auth
             s_pendingSignup = signup;
         }
 
-        // Mock auth: any password works, the address must be a gmail and,
+        // Auth check: any password works, the address must be a gmail and,
         // when signing up, both passwords have to match.
         void AttemptEmailAuth()
         {
@@ -100,7 +100,7 @@ namespace UI::Auth
 
         // ---- Skeleton loading -------------------------------------------
         // Monochrome placeholder blocks with a highlight that sweeps across,
-        // shown while the mock handshake runs instead of a spinner.
+        // shown while the handshake runs instead of a spinner.
         void SkeletonBlock(ImDrawList* dl, ImVec2 pos, ImVec2 size, float alpha, float t,
                            float radius = 3.0f)
         {
@@ -224,7 +224,7 @@ namespace UI::Auth
         ImVec2 winSize = ImGui::GetWindowSize();
         const float now = (float)ImGui::GetTime();
 
-        // Finish the mock handshake once its timer elapses.
+        // Finish the handshake once its timer elapses.
         if (s_authenticating && now >= s_authEnd)
         {
             s_authenticating = false;
@@ -289,7 +289,7 @@ namespace UI::Auth
             s_error[0] = 0;
         }
 
-        // Discord (mock handshake -> signed in).
+        // Discord (handshake -> signed in).
         ImGui::SetCursorPos(ImVec2(x0, top + 180.0f));
         if (Button("Continue with Discord", ImVec2(colW, 32.0f)))
             BeginAuthenticating("discorduser", false);

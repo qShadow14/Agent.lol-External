@@ -34,12 +34,12 @@ namespace
     }
 }
 
-MockBackend::MockBackend(ConfigManager& configs)
+Backend::Backend(ConfigManager& configs)
     : m_configs(configs)
 {
 }
 
-bool MockBackend::Connect()
+bool Backend::Connect()
 {
     if (m_mem && m_mem->valid())
     {
@@ -140,7 +140,7 @@ bool MockBackend::Connect()
     return true;
 }
 
-void MockBackend::Poll()
+void Backend::Poll()
 {
     if (m_hProc)
     {
@@ -181,7 +181,7 @@ void MockBackend::Poll()
         width, height, (int)PlayerRoster::Count());
 }
 
-void MockBackend::Disconnect()
+void Backend::Disconnect()
 {
     const bool was_active = m_aimbot || m_mem || m_hProc;
     if (was_active)
@@ -198,7 +198,7 @@ void MockBackend::Disconnect()
     m_status.detail = "Not attached";
 }
 
-bool MockBackend::OnSettingChanged(const std::string& key, const std::string& valueSummary)
+bool Backend::OnSettingChanged(const std::string& key, const std::string& valueSummary)
 {
     (void)key;
     (void)valueSummary;
@@ -207,7 +207,7 @@ bool MockBackend::OnSettingChanged(const std::string& key, const std::string& va
     return true;
 }
 
-void MockBackend::UpdateScreenDimensions()
+void Backend::UpdateScreenDimensions()
 {
     int width = 0;
     int height = 0;
@@ -215,7 +215,7 @@ void MockBackend::UpdateScreenDimensions()
         m_aimbot->SetScreenDimensions(width, height);
 }
 
-bool MockBackend::GetRobloxClientSize(int& width, int& height) const
+bool Backend::GetRobloxClientSize(int& width, int& height) const
 {
     if (!m_roblox_window || !IsWindow(m_roblox_window))
         return false;
@@ -229,7 +229,7 @@ bool MockBackend::GetRobloxClientSize(int& width, int& height) const
     return width > 0 && height > 0;
 }
 
-void MockBackend::UpdateRoster()
+void Backend::UpdateRoster()
 {
     PlayerRoster::Clear();
     if (!m_mem || !m_mem->valid())
@@ -295,7 +295,7 @@ void MockBackend::UpdateRoster()
     }
 }
 
-void MockBackend::setStatus(bool connected, std::string label, std::string detail)
+void Backend::setStatus(bool connected, std::string label, std::string detail)
 {
     m_status.connected = connected;
     m_status.label = std::move(label);
